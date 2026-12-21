@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenReview for Chess.com</title>
+    <style>
+      html {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        width: 340px;
+        background: #302e2b;
+      }
+      button {
+        font-family: inherit;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.8);
+        outline-offset: 2px;
+      }
+      .or-popup-card:hover {
+        background: #2b2926 !important;
+      }
+      .or-popup-cta:not(:disabled):hover {
+        filter: brightness(1.07);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/popup/main.tsx"></script>
+  </body>
+</html>

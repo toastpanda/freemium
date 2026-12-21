@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenReview: free Game Review and Puzzles for Chess.com</title>
+  <meta name="description" content="A free, open source browser extension that adds Game Review and puzzles to Chess.com, with no daily limit.">
+  <meta name="theme-color" content="#312e2b">
+  <meta property="og:title" content="OpenReview: free Game Review and Puzzles for Chess.com">
+  <meta property="og:description" content="A free, open source browser extension with no daily limit.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://goodakag.github.io/openreview-chess-com/img/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="img/coach-neutral.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+
+  <header class="top wrap">
+    <a class="brand" href="#main"><img src="img/coach-neutral.webp" alt="" width="36" height="36">OpenReview</a>
+    <nav aria-label="Page">
+      <a href="#puzzles">Puzzles</a>
+      <a href="#features">Features</a>
+      <a href="#questions">Questions</a>
+      <a href="https://github.com/goodakag/openreview-chess-com">Source code</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="first wrap">
+      <div class="pitch">
+        <h1>Free Game Review for Chess.com</h1>
+        <p class="lead">A browser extension that reviews every game you play and gives you nearly 100,000 puzzles. No daily limit, no account, nothing to pay.</p>
+        <a class="button is-big js-download" data-download="small" href="https://github.com/goodakag/openreview-chess-com/releases/download/v0.4.2/openreview-chess-com-v0.4.2.zip">Download for free</a>
+        <p class="fine">Works in Chrome, Edge, Brave and Opera.<br><button class="link js-install" type="button">See how to install it</button></p>
+      </div>
+      <div class="demo" id="demo">
+        <div class="stage"><div class="evalbar" id="evalbar" aria-hidden="true"><i></i></div><div class="board" id="board"></div></div>
+        <div class="coach" id="review-coach" aria-live="polite">
+          <img src="img/coach-neutral.webp" alt="" width="72" height="72">
+          <div class="bubble">
+            <div class="bubble-head"><span class="kind"></span><strong></strong><span class="score"></span></div>
+            <p></p>
+          </div>
+        </div>
+        <div class="row">
+          <button class="button is-quiet" type="button" id="best">Best</button>
+          <button class="button is-quiet" type="button" id="retry">Retry</button>
+          <button class="button" type="button" id="next-key">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="puzzles">
+      <div class="puzzles wrap">
+        <div class="demo">
+          <div class="board" id="puzzle-board"></div>
+          <div class="coach" id="puzzle-coach" aria-live="polite">
+          <img src="img/coach-neutral.webp" alt="" width="72" height="72">
+          <div class="bubble">
+            <div class="bubble-head"><span class="kind"></span><strong></strong><span class="score"></span></div>
+            <p></p>
+          </div>
+        </div>
+          <div class="row">
+            <button class="button is-quiet" type="button" id="hint">Hint</button>
+            <button class="button is-blue" type="button" id="puzzle-next">Skip</button>
+          </div>
+        </div>
+        <div class="text">
+          <h2>Puzzles too, as many as you want</h2>
+          <p class="lead">Try this one. There are nearly 100,000 more.</p>
+          <dl class="modes">
+            <div><dt>Solve</dt><dd>Puzzles at your level, with a rating, streaks and hints</dd></div>
+            <div><dt>Puzzle Rush</dt><dd>3 minutes, 5 minutes or survival</dd></div>
+            <div><dt>Custom</dt><dd>Pick the theme and the difficulty</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="where wrap">
+      <div class="text">
+        <h2>It’s right there on Chess.com</h2>
+        <p class="lead">Finish a game and click Free Review. For puzzles, click Free Puzzles on the puzzles page. Both use your own board, pieces and sounds.</p>
+      </div>
+      <img src="img/button-review.webp" width="796" height="290" alt="The Free Review button, right under Chess.com’s Game Review button">
+    </section>
+
+    <section class="features wrap" id="features">
+      <h2>What you get</h2>
+      <ul class="marks" id="marks"></ul>
+      <dl>
+        <div><dt>A coach for every move</dt><dd>It tells you what went wrong and what was better.</dd></div>
+        <div><dt>The full report</dt><dd>Accuracy, a rating for the game and a grade for each phase.</dd></div>
+        <div><dt>Stockfish 19</dt><dd>It runs on your own computer, up to depth 22.</dd></div>
+        <div><dt>An analysis board</dt><dd>See the top three lines and try your own moves.</dd></div>
+        <div><dt>Saved reviews</dt><dd>Open any of them again at once, and keep your favorites.</dd></div>
+        <div><dt>Open source</dt><dd>Anyone can read the code, and there’s no tracking.</dd></div>
+      </dl>
+    </section>
+
+    <section class="questions wrap" id="questions">
+      <h2>Questions</h2>
+      <div>
+        
+        <details>
+          <summary>Can I use it during a game?</summary>
+          <p>No. It stays switched off while you’re playing and only works once the game is over.</p>
+        </details>
+        <details>
+          <summary>Is it made by Chess.com?</summary>
+          <p>No. It’s an independent, open source project with its own engine, coach and puzzles. It doesn’t unlock anything on Chess.com, and their own buttons stay where they are. You can <a href="https://github.com/goodakag/openreview-chess-com">read the code</a>.</p>
+        </details>
+        <details>
+          <summary>Why do I install it by hand?</summary>
+          <p>It isn’t in the Chrome Web Store. It takes about a minute, and <button class="link js-install" type="button">the guide</button> shows every click. It won’t update by itself, so come back here for new versions.</p>
+        </details>
+        <details>
+          <summary>What does it send over the internet?</summary>
+          <p>There’s no account and no tracking, and the engine runs on your computer. It looks up opening positions on Lichess, which you can switch off, and loads your pieces and sounds from Chess.com.</p>
+        </details>
+        <details>
+          <summary>Is there a stronger version?</summary>
+          <p>Yes, with the biggest Stockfish inside. The normal one is plenty for most games. <a class="js-download" data-download="full" href="https://github.com/goodakag/openreview-chess-com/releases/download/v0.4.2/openreview-chess-com-v0.4.2-full.zip">Download the full version</a> (<span data-size="full">81 MB</span>).</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="last wrap">
+      <img src="img/coach-happy.webp" alt="" width="112" height="112" loading="lazy">
+      <h2>Go review your last game</h2>
+      <a class="button is-big js-download" data-download="small" href="https://github.com/goodakag/openreview-chess-com/releases/download/v0.4.2/openreview-chess-com-v0.4.2.zip">Download for free</a>
+      <p class="fine">Version <span data-version>0.4.2</span>, <span data-size="small">5 MB</span></p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>OpenReview is independent and isn’t affiliated with or endorsed by Chess.com.</p>
+    <p>Built on <a href="https://stockfishchess.org">Stockfish</a>. Puzzles from the <a href="https://database.lichess.org/#puzzles">Lichess database</a> (CC0). The pieces load from Chess.com and belong to them. If they can’t load, you’ll see a set based on <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Colin M.L. Burnett’s</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. The game shown is Morphy’s, Paris, 1858.</p>
+  </footer>
+
+  <dialog id="install" aria-label="How to install OpenReview">
+    <div class="install-top">
+      <strong>Install OpenReview</strong>
+      <span id="step-count" aria-live="polite"></span>
+      <button class="close" type="button" id="install-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="install-warn" id="install-warn" hidden></p>
+    <ol class="steps">
+      <li>
+        <figure data-spots="2.2,30.1,82.0,11.2;161.8,3.1,36.3,12.4" data-os="win"><img src="img/install-1-unzip.webp" width="644" height="322" alt="The OpenReview zip selected in File Explorer, with Extract all in the toolbar"></figure>
+        <h2>Unzip the download</h2>
+        <p data-os="win">In your Downloads folder, click the OpenReview zip, then <b>Extract all</b>.</p>
+        <p data-os="mac" hidden>In your Downloads folder, double-click the OpenReview zip.</p>
+        <p class="tip">Keep the new folder somewhere safe. The extension runs from it, so deleting it removes OpenReview.</p>
+      </li>
+      <li>
+        <figure data-spots="162.4,1.9,36.2,9.4"><img src="img/install-2-developer.webp" width="1700" height="850" alt="Chrome’s Extensions page with the Developer mode switch in the top right corner"></figure>
+        <h2>Turn on Developer mode</h2>
+        <p>Paste this into a new tab to open your extensions, then flip the switch.</p>
+        <p class="copy"><code id="ext-url">chrome://extensions</code><button class="button is-quiet" type="button" id="copy-url">Copy</button></p>
+        <p class="tip" id="edge-tip" hidden>In Edge the switch is on the left side of the page.</p>
+      </li>
+      <li>
+        <figure data-spots="4.2,14.4,31.8,10.8"><img src="img/install-3-load.webp" width="1700" height="850" alt="Chrome’s Extensions page with Developer mode on and the Load unpacked button in the top left"></figure>
+        <h2>Click Load unpacked</h2>
+        <p>It shows up as soon as Developer mode is on.</p>
+      </li>
+      <li>
+        <figure data-spots="1.9,2.6,27.8,56.4;145.9,91.4,27.4,7.9"><img src="img/install-4-folder.webp" width="1064" height="532" alt="The folder picker, inside the OpenReview folder, with the Select Folder button"></figure>
+        <h2>Pick the OpenReview folder</h2>
+        <p>Keep opening it until you see these folders inside, then click <b id="pick-folder">Select Folder</b>.</p>
+        <p class="tip">Pick the unzipped folder, not the zip.</p>
+      </li>
+      <li>
+        <figure data-spots="24.6,65.3,166.4,30.1"><img src="img/install-5-review.webp" width="904" height="452" alt="A finished game on Chess.com with the Free Review button under Game Review"></figure>
+        <h2>That’s it, go review a game</h2>
+        <p>Open a finished game on Chess.com and click <b>Free Review</b>. Refresh the page first if it was already open.</p>
+        <p class="tip">Puzzles have a blue Free Puzzles button on Chess.com’s puzzles page.</p>
+      </li>
+    </ol>
+    <div class="install-foot">
+      <button class="button is-quiet" type="button" id="step-back">Back</button>
+      <button class="button" type="button" id="step-next">Next</button>
+    </div>
+  </dialog>
+</body>
+</html>

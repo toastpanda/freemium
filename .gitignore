@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/engine/
+public/icons/*.png
+.DS_Store
+*.log
+release/

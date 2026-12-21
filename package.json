@@ -1,0 +1,36 @@
+{
+  "name": "openreview-chess-com",
+  "version": "0.4.2",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Free, unlimited, local Stockfish Game Review and puzzles right inside Chess.com.",
+  "type": "module",
+  "scripts": {
+    "site:downloads": "node scripts/update-site-downloads.mjs",
+    "dev": "node scripts/copy-stockfish.mjs && node scripts/generate-icons.mjs && vite",
+    "build": "node scripts/copy-stockfish.mjs && node scripts/generate-icons.mjs && node scripts/build.mjs",
+    "build:store": "node scripts/copy-stockfish.mjs && node scripts/generate-icons.mjs && node scripts/build.mjs --store",
+    "build:full": "node scripts/copy-stockfish.mjs --full && node scripts/generate-icons.mjs && node scripts/build.mjs --store",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "package": "npm run build:store && node scripts/package.mjs",
+    "package:full": "npm run build:full && node scripts/package.mjs --full"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "stockfish": "^19.0.2"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}

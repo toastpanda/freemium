@@ -1,0 +1,3113 @@
+/* ==========================================================================
+   Workspace shell — board column + sidebar (up to 480px like Chess.com's Game Review,
+   shrinking to 340px so the board keeps its height-limited size), sized from the container:
+   works the same in the playground and inside chess.com.
+   ========================================================================== */
+.or-board-column,
+.or-panel {
+  --or-panel-fit: clamp(
+    340px,
+    calc(100cqw - 100cqh + 2 * var(--or-player-h) + var(--or-gap-board) - var(--or-eval-w) - 32px),
+    var(--or-panel-w)
+  );
+}
+
+.or-workspace {
+  container-type: size;
+  container-name: or-ws;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 32px;
+  width: 100%;
+  height: var(--or-ws-height, 100vh);
+  padding: var(--or-ws-pad, 16px);
+  overflow: hidden;
+  /* A plain crossfade: the board lands on Chess.com's own board pixels, so nothing moves.
+     Chess.com's panel stays underneath until this finishes (see mount.ts). */
+  animation: or-ws-enter 160ms ease-out;
+}
+
+@keyframes or-ws-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.or-workspace.is-fast-nav .or-eval-fill-white {
+  transition-duration: 260ms;
+}
+
+.or-board-column {
+  /* Board edge: limited by height (two 40px player rows + two 10px gaps) or by width. */
+  --or-board: min(
+    calc(100cqh - 2 * var(--or-player-h) - 2 * var(--or-gap-board)),
+    calc(100cqw - var(--or-panel-fit) - 32px - var(--or-eval-w) - var(--or-gap-board))
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--or-gap-board);
+  flex: 0 0 auto;
+  width: calc(var(--or-board) + var(--or-eval-w) + var(--or-gap-board));
+  min-width: 0;
+}
+
+.or-board-stage {
+  display: flex;
+  align-items: stretch;
+  gap: var(--or-gap-board);
+  height: var(--or-board);
+}
+
+/* ==========================================================================
+   Player bars
+   ========================================================================== */
+.or-player-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--or-player-h);
+  margin-left: calc(var(--or-eval-w) + var(--or-gap-board));
+  min-width: 0;
+}
+
+.or-player-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--or-radius-xs);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #3c3a37;
+}
+
+.or-player-avatar img,
+.or-player-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.or-player-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-self: stretch;
+}
+
+.or-player-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 16px;
+}
+
+.or-player-name {
+  color: var(--or-text-boldest);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.or-player-title {
+  background: #7c2929;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  padding: 0 3px;
+  border-radius: 2px;
+}
+
+.or-player-rating {
+  color: var(--or-text);
+  font-weight: 400;
+}
+
+.or-captured-row {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--or-text-subtle);
+}
+
+.or-captured-group {
+  display: inline-flex;
+}
+
+.or-captured-piece {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  color: #93918f;
+  /* A page-coloured edge separates overlapping silhouettes. */
+  filter: drop-shadow(1px 0 0 var(--or-page)) drop-shadow(-1px 0 0 var(--or-page));
+}
+
+.or-player-flag {
+  align-self: center;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+}
+
+.or-captured-piece + .or-captured-piece {
+  margin-left: -11px;
+}
+
+.or-material-diff {
+  font-weight: 600;
+  color: var(--or-text-subtle);
+  margin-left: 2px;
+}
+
+.or-clock {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 40px;
+  min-width: 118px;
+  padding: 0 12px;
+  border-radius: var(--or-radius-xs);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.or-clock.is-white {
+  background: #989795;
+  color: rgba(49, 46, 43, 0.72);
+}
+
+.or-clock.is-white.is-active {
+  background: #ffffff;
+  color: #312e2b;
+}
+
+.or-clock.is-black {
+  background: #2b2926;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.or-clock.is-black.is-active {
+  background: #262421;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* ==========================================================================
+   Evaluation bar
+   ========================================================================== */
+.or-eval-bar {
+  position: relative;
+  flex: 0 0 var(--or-eval-w);
+  width: var(--or-eval-w);
+  border-radius: var(--or-radius-xs);
+  overflow: hidden;
+  background: var(--or-eval-black);
+  user-select: none;
+}
+
+.or-eval-fill-white {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--or-eval-white);
+  transition: height 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.or-eval-tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: rgba(128, 128, 128, 0.55);
+  pointer-events: none;
+}
+
+.or-eval-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 17px;
+  padding: 4px 2px;
+  letter-spacing: -0.02em;
+}
+
+.or-eval-label.on-white {
+  color: var(--or-eval-black);
+}
+
+.or-eval-label.on-black {
+  color: #ffffff;
+}
+
+.or-eval-label.at-top {
+  top: 0;
+}
+
+.or-eval-label.at-bottom {
+  bottom: 0;
+}
+
+/* ==========================================================================
+   Board
+   ========================================================================== */
+.or-board {
+  position: relative;
+  flex: 0 0 var(--or-board);
+  width: var(--or-board);
+  height: var(--or-board);
+  border-radius: var(--or-radius-xs);
+  background-size: 100% 100%;
+  user-select: none;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.or-board.is-dragging {
+  cursor: grabbing;
+}
+
+.or-board-squares {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--or-radius-xs);
+  display: block;
+}
+
+.or-sq-tint,
+.or-sq-check,
+.or-sq-hover,
+.or-hint-cell,
+.or-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12.5%;
+  height: 12.5%;
+  pointer-events: none;
+}
+
+.or-sq-tint {
+  z-index: 1;
+}
+
+.or-sq-check {
+  z-index: 1;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 0, 0, 1) 0%,
+    rgba(231, 0, 0, 1) 25%,
+    rgba(169, 0, 0, 0) 89%,
+    rgba(158, 0, 0, 0) 100%
+  );
+}
+
+.or-sq-hint {
+  z-index: 2;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12.5%;
+  height: 12.5%;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 4px rgba(247, 198, 49, 0.92),
+    inset 0 0 18px rgba(247, 198, 49, 0.45);
+  animation: or-hint-pulse 1100ms ease-in-out infinite;
+}
+
+@keyframes or-hint-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.or-sq-hover {
+  z-index: 2;
+  box-shadow: inset 0 0 0 calc(var(--or-board) * 0.0065) rgba(255, 255, 255, 0.65);
+}
+
+.or-board-coords {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  font-family: var(--or-font);
+}
+
+.or-piece-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.or-piece {
+  /* A visible slide, close to Chess.com's default piece animation. */
+  transition: transform 240ms cubic-bezier(0.3, 0.1, 0.25, 1);
+  will-change: transform;
+}
+
+.or-piece-layer.is-fast .or-piece {
+  transition-duration: 180ms;
+}
+
+.or-piece.no-slide,
+.or-piece-layer.no-anim .or-piece {
+  transition: none;
+}
+
+.or-piece.is-vanishing {
+  animation: or-piece-vanish 220ms ease-out forwards;
+  z-index: 2;
+}
+
+@keyframes or-piece-vanish {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+.or-piece svg {
+  filter: drop-shadow(0 calc(var(--or-board) * 0.0025) calc(var(--or-board) * 0.0018) rgba(0, 0, 0, 0.32));
+}
+
+.or-piece-face,
+.or-piece-was,
+.or-piece-becomes {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+/* A promoting pawn slides to the last rank, then turns into the new piece as it lands. */
+.or-piece-was {
+  animation: or-piece-fade-out 90ms linear 170ms both;
+}
+
+.or-piece-becomes {
+  animation: or-piece-fade-in 90ms linear 170ms both;
+}
+
+@keyframes or-piece-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes or-piece-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.or-piece.is-ghosted {
+  opacity: 0;
+}
+
+.or-hint-cell {
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Chess.com's move hints: a dot about a quarter of the square, and for captures a ring hugging
+   the square's edge (one tenth of the square thick), both in 14% black. */
+.or-hint-dot {
+  width: 27%;
+  height: 27%;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.or-hint-capture {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 0 79%, rgba(0, 0, 0, 0.14) 80% 100%, transparent 100%);
+}
+
+.or-arrow-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.or-arrow-group {
+  animation: or-arrow-in 150ms ease-out;
+}
+
+@keyframes or-arrow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.or-board-badge {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  animation: or-badge-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.or-board-badge.is-brilliant {
+  animation:
+    or-badge-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    or-badge-glow-teal 1100ms ease-out 200ms;
+}
+
+.or-board-badge.is-great {
+  animation:
+    or-badge-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    or-badge-glow-blue 1000ms ease-out 200ms;
+}
+
+.or-board-badge.is-blunder {
+  animation: or-badge-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1), or-badge-shake 220ms ease-in-out 180ms;
+}
+
+.or-board-badge-svg {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@keyframes or-badge-pop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes or-badge-glow-teal {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(38, 194, 163, 0)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  }
+  35% {
+    filter: drop-shadow(0 0 10px rgba(38, 194, 163, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(38, 194, 163, 0)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  }
+}
+
+@keyframes or-badge-glow-blue {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(116, 155, 191, 0)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  }
+  35% {
+    filter: drop-shadow(0 0 9px rgba(116, 155, 191, 0.9)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(116, 155, 191, 0)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  }
+}
+
+@keyframes or-badge-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+.or-drag-ghost {
+  position: absolute;
+  z-index: 20;
+  width: 12.5%;
+  height: 12.5%;
+  transform: translate(-50%, -50%) scale(1.06);
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+}
+
+.or-promo-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: var(--or-radius-xs);
+}
+
+.or-promo-column {
+  position: absolute;
+  width: 12.5%;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: var(--or-radius-xs);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.or-promo-column.is-up {
+  flex-direction: column-reverse;
+}
+
+.or-promo-btn {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: none;
+  padding: 6%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.or-promo-btn:hover {
+  background: #e8e6e1;
+}
+
+.or-promo-cancel {
+  border: none;
+  background: #f1f1f1;
+  color: #8b8987;
+  font-size: 14px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Sidebar
+   ========================================================================== */
+.or-panel {
+  container-type: inline-size;
+  container-name: or-panel;
+  --or-panel-px: 16px;
+  /* Chess.com's coach is about a sixth of the sidebar width. */
+  --or-coach-size: 72px;
+  --or-coach-gap: 14px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 var(--or-panel-fit);
+  width: var(--or-panel-fit);
+  min-height: 0;
+  background: var(--or-panel);
+  border-radius: var(--or-radius-sm);
+  color: var(--or-text);
+  /* Chess.com sidebar base: 400 14px / 20px. */
+  font-size: 14px;
+  line-height: 20px;
+  overflow: hidden;
+}
+
+.or-panel-header {
+  position: relative;
+  flex: 0 0 56px;
+  /* Chess.com centres the sidebar title (cc-sidebar-header-header-center); side columns
+     share what's left, so a wide icon group only nudges the title instead of overlapping it. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  padding: 0 8px;
+  gap: 4px;
+  background: var(--or-panel-header);
+  container-type: inline-size;
+  container-name: or-header;
+}
+
+.or-header-side {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+}
+
+.or-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--or-text-boldest);
+}
+
+.or-panel-title-icon.is-reviewing {
+  color: var(--or-green) !important;
+}
+
+.or-panel-title h1 {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@container or-header (max-width: 139px) {
+  /* !important: the Icon component sets an inline display. */
+  .or-panel-title-icon {
+    display: none !important;
+  }
+}
+
+.or-panel-title-icon {
+  color: var(--or-text);
+}
+
+.or-panel-title h1 {
+  margin: 0;
+  font-family: var(--or-font-heading);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--or-text-bolder);
+}
+
+.or-header-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.or-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: var(--or-text-subtle);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.or-icon-btn:hover {
+  background: var(--or-subtle);
+  color: var(--or-text-bolder);
+}
+
+.or-icon-btn.is-on {
+  color: var(--or-text-boldest);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.or-fav-btn.is-on {
+  color: #e25b4c;
+  background: transparent;
+}
+
+.or-icon-btn:focus-visible,
+.or-move-btn:focus-visible,
+.or-sum-count:focus-visible,
+.or-pv-line:focus-visible,
+.or-rail-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.or-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.or-panel-body::-webkit-scrollbar,
+.or-move-list::-webkit-scrollbar,
+.or-modal::-webkit-scrollbar {
+  width: 8px;
+}
+
+.or-panel-body::-webkit-scrollbar-track,
+.or-move-list::-webkit-scrollbar-track,
+.or-modal::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.or-panel-body::-webkit-scrollbar-thumb,
+.or-move-list::-webkit-scrollbar-thumb,
+.or-modal::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.or-panel-body::-webkit-scrollbar-thumb:hover,
+.or-move-list::-webkit-scrollbar-thumb:hover,
+.or-modal::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.or-panel-footer {
+  flex: 0 0 auto;
+  background: var(--or-panel-header);
+  border-radius: 0 0 var(--or-radius-sm) var(--or-radius-sm);
+}
+
+.or-footer-primary {
+  display: flex;
+  gap: 8px;
+  padding: 16px 8px 0;
+}
+
+.or-footer-primary:last-child {
+  padding-bottom: 16px;
+}
+
+.or-footer-primary.is-transport {
+  gap: 8px;
+  padding-top: 12px;
+}
+
+/* Chess.com's transport: flat translucent keys with large light-grey glyphs. */
+.or-footer-primary.is-transport .or-btn-secondary {
+  min-height: 50px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.09) 20%, rgba(255, 255, 255, 0.065) 60%, rgba(255, 255, 255, 0.04) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.17),
+    0 1px 3px 0 rgba(0, 0, 0, 0.3),
+    0 2px 8px 0 rgba(0, 0, 0, 0.14);
+  color: #bfbfbf;
+}
+
+.or-footer-primary.is-transport .or-btn-secondary > svg {
+  width: 28px;
+  height: 28px;
+  color: #bfbfbf;
+}
+
+.or-footer-primary.is-transport .or-btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.13) 20%, rgba(255, 255, 255, 0.1) 60%, rgba(255, 255, 255, 0.07) 100%);
+  color: #ffffff;
+}
+
+.or-footer-primary.is-transport > * {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.or-footer-secondary {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+}
+
+/* Skills / Share: Chess.com's quiet text buttons under the transport. */
+.or-footer-extras {
+  position: relative;
+}
+
+.or-footer-extras .or-footer-secondary {
+  gap: 8px;
+  padding: 4px 8px 10px;
+}
+
+.or-footer-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-height: 34px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: #bfbfbf;
+  font-family: var(--or-font-heading);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.or-footer-link:hover,
+.or-footer-link.is-on {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.or-footer-link:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: -2px;
+}
+
+.or-footer-pop {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  padding: 12px 14px;
+  border-radius: var(--or-radius-md);
+  background: #3c3a37;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  color: #e8e8e8;
+  font-size: 13px;
+}
+
+.or-footer-pop.is-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+
+.or-footer-pop.is-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: #e8e8e8;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.or-footer-pop.is-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.or-skills-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px 10px;
+  align-items: baseline;
+}
+
+.or-skills-name {
+  overflow: hidden;
+  color: #ffffff;
+  font-weight: 700;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.or-skills-label {
+  color: #bfbfbf;
+  white-space: nowrap;
+}
+
+.or-skills-val {
+  color: #ffffff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.or-skills-note {
+  margin: 10px 0 0;
+  color: #8b8987;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+.or-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding: 4px 16px;
+  border: none;
+  border-radius: var(--or-radius-md);
+  /* Sampled from Chess.com: a soft top-lit gradient with a 1px light edge and 1px dark base,
+     not a flat fill on a hard ledge. */
+  background: linear-gradient(180deg, #93c558 0%, #80b54e 10%, #76ad4b 30%, #6fa84a 50%, #68a249 70%, #5e9847 90%, #548943 100%);
+  color: #ffffff;
+  font-family: var(--or-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 0 #9fd05e,
+    inset 0 -1px 0 0 #45753c,
+    0 1px 3px 0 rgba(0, 0, 0, 0.25),
+    0 2px 8px 0 rgba(0, 0, 0, 0.12);
+  transition: filter 120ms ease, transform 80ms ease;
+}
+
+.or-btn-primary.is-xl {
+  min-height: 64px;
+  font-size: 22px;
+}
+
+.or-btn-primary.is-compact {
+  flex: 0 0 auto;
+  min-height: 40px;
+  font-size: 15px;
+}
+
+.or-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.or-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.or-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.or-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 16px;
+  border: none;
+  border-radius: var(--or-radius-md);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.09) 20%, rgba(255, 255, 255, 0.065) 60%, rgba(255, 255, 255, 0.04) 100%);
+  color: var(--or-text-bolder);
+  font-family: var(--or-font-heading);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.17),
+    0 1px 3px 0 rgba(0, 0, 0, 0.3),
+    0 2px 8px 0 rgba(0, 0, 0, 0.14);
+  transition: background 120ms ease;
+}
+
+.or-btn-secondary > svg {
+  color: var(--or-text);
+}
+
+.or-btn-secondary.is-square {
+  flex: 0 0 64px;
+  padding: 0;
+}
+
+.or-btn-secondary.is-compact {
+  min-height: 40px;
+  padding: 4px 14px;
+  font-size: 14px;
+}
+
+.or-btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.1) 100%);
+}
+
+.or-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.or-btn-secondary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.or-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: var(--or-text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.or-ghost-btn > svg {
+  color: var(--or-text-subtle);
+}
+
+.or-ghost-btn:hover:not(:disabled) {
+  background: var(--or-subtle);
+  color: var(--or-text-bolder);
+}
+
+.or-ghost-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.or-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: linear-gradient(rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.14);
+  color: var(--or-text-bolder);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.or-pill-btn > svg {
+  color: var(--or-text);
+}
+
+.or-pill-btn:hover:not(:disabled) {
+  background: linear-gradient(rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.1) 100%);
+}
+
+.or-pill-btn:active:not(:disabled),
+.or-ghost-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.or-pill-btn.is-on {
+  background: rgba(129, 182, 76, 0.24);
+  color: #d8fa9d;
+  box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.5);
+}
+
+.or-pill-btn.is-on > svg {
+  color: #b2e068;
+}
+
+.or-pill-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.or-link-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--or-text-bolder);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.or-link-btn:hover {
+  text-decoration-color: currentColor;
+}
+
+.or-link-btn.is-center {
+  align-self: center;
+}
+
+/* ==========================================================================
+   Coach
+   ========================================================================== */
+.or-coach {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.or-coach-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--or-coach-gap);
+}
+
+.or-coach-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--or-coach-size, var(--or-avatar-base, 54px));
+  height: var(--or-coach-size, var(--or-avatar-base, 54px));
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #7fb0e0, #2c5d8f);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.or-coach-avatar-wrap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.or-coach-avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+  user-select: none;
+}
+
+.or-coach-avatar-img.is-enter {
+  animation: or-coach-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes or-coach-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.or-coach-avatar-wrap.is-thinking::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid #26c2a3;
+  border-top-color: transparent;
+  animation: or-spin 0.9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes or-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.or-speech-bubble {
+  color-scheme: light;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+  border-radius: var(--or-radius-md);
+  background: var(--or-speech);
+  color: var(--or-text-inverse);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(49, 46, 43, 0.25) transparent;
+}
+
+.or-speech-bubble::-webkit-scrollbar {
+  width: 6px;
+}
+
+.or-speech-bubble::-webkit-scrollbar-thumb {
+  background: rgba(49, 46, 43, 0.24);
+  border-radius: 3px;
+}
+
+.or-speech-bubble :focus-visible,
+.or-promo-column :focus-visible {
+  outline: 2px solid var(--or-green-dark);
+  outline-offset: 2px;
+}
+
+/* Tail pointing at the avatar (on the row, because the bubble itself scrolls) */
+.or-coach-row::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--or-coach-size) + var(--or-coach-gap) - 9px);
+  /* About a third down the avatar at every size, clear of the bubble's rounded corner. */
+  top: calc(var(--or-coach-size) * 0.34 - 7px);
+  border-style: solid;
+  border-width: 7px 9px 7px 0;
+  border-color: transparent var(--or-speech) transparent transparent;
+  filter: drop-shadow(-1px 1px 1px rgba(0, 0, 0, 0.06));
+}
+
+.or-bubble-title {
+  font-family: var(--or-font-heading);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  margin-bottom: 4px;
+  color: var(--or-text-inverse);
+}
+
+.or-bubble-headline {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.or-bubble-headline > svg {
+  margin-top: 1px;
+}
+
+.or-bubble-headline-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--or-text-inverse);
+  text-wrap: balance;
+  --or-figurine-detail: #ffffff;
+}
+
+.or-bubble-content .or-san,
+.or-variation-title .or-san {
+  display: inline;
+}
+
+.or-bubble-content .or-figurine,
+.or-variation-title .or-figurine {
+  vertical-align: -0.22em;
+}
+
+.or-eval-pill {
+  flex-shrink: 0;
+  min-width: 50px;
+  padding: 4px;
+  border-radius: var(--or-radius-xs);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.or-eval-pill.is-white {
+  background: rgba(255, 255, 255, 0.95);
+  color: #312e2b;
+}
+
+.or-speech-bubble .or-eval-pill {
+  min-width: 46px;
+  padding: 3px 5px;
+  font-size: 13px;
+  line-height: 15px;
+}
+
+.or-speech-bubble .or-eval-pill.is-white {
+  background: #f1f1f1;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.or-eval-pill.is-black {
+  background: var(--or-eval-black);
+  color: #ffffff;
+}
+
+.or-move-review .or-speech-bubble {
+  /* Chess.com's bubble keeps the avatar's height even for a one-line headline. */
+  min-height: var(--or-coach-size);
+}
+
+.or-summary .or-speech-bubble {
+  max-height: 220px;
+}
+
+.or-bubble-body {
+  font-size: 14px;
+  line-height: 20px;
+  color: #3a3734;
+}
+
+.or-bubble-content {
+  animation: or-bubble-in 140ms ease-out;
+}
+
+@keyframes or-bubble-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.or-retry-msg.is-checking {
+  color: #5b5855;
+  font-style: italic;
+}
+
+.or-retry-msg.is-correct {
+  color: #3d7a2a;
+  font-weight: 600;
+}
+
+.or-retry-msg.is-wrong {
+  color: #b33a2c;
+  font-weight: 600;
+}
+
+.or-bubble-error {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: var(--or-radius-sm);
+  background: rgba(250, 65, 45, 0.1);
+  border: 1px solid rgba(250, 65, 45, 0.25);
+  color: #a9281d;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.or-coach-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: calc(var(--or-coach-size) + var(--or-coach-gap));
+}
+
+.or-coach-actions .or-pill-btn {
+  font-size: 13px;
+}
+
+/* Chess.com's move-review action row: equal buttons, the last one a green Next. */
+.or-review-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.or-action-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--or-radius-md);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.09) 20%, rgba(255, 255, 255, 0.065) 60%, rgba(255, 255, 255, 0.04) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.17),
+    0 1px 3px 0 rgba(0, 0, 0, 0.3),
+    0 2px 8px 0 rgba(0, 0, 0, 0.14);
+  color: var(--or-text-bolder);
+  font-family: var(--or-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.or-action-btn > svg {
+  color: var(--or-text);
+}
+
+.or-action-btn > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.or-action-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.13) 20%, rgba(255, 255, 255, 0.1) 60%, rgba(255, 255, 255, 0.07) 100%);
+}
+
+.or-action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.or-action-btn.is-on {
+  background: rgba(129, 182, 76, 0.24);
+  color: #d8fa9d;
+  box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.5);
+}
+
+.or-action-btn.is-on > svg {
+  color: #b2e068;
+}
+
+.or-action-btn.is-next {
+  background: linear-gradient(180deg, #93c558 0%, #80b54e 10%, #76ad4b 30%, #6fa84a 50%, #68a249 70%, #5e9847 90%, #548943 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+  box-shadow:
+    inset 0 1px 0 0 #9fd05e,
+    inset 0 -1px 0 0 #45753c,
+    0 1px 3px 0 rgba(0, 0, 0, 0.25),
+    0 2px 8px 0 rgba(0, 0, 0, 0.12);
+}
+
+.or-action-btn.is-next > svg {
+  color: #ffffff;
+}
+
+.or-action-btn.is-next:hover:not(:disabled) {
+  background: linear-gradient(180deg, #93c558 0%, #80b54e 10%, #76ad4b 30%, #6fa84a 50%, #68a249 70%, #5e9847 90%, #548943 100%);
+  filter: brightness(1.07);
+}
+
+.or-action-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ==========================================================================
+   Summary report
+   ========================================================================== */
+.or-summary,
+.or-move-review,
+.or-loading,
+.or-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px var(--or-panel-px) 12px;
+}
+
+.or-summary,
+.or-loading {
+  /* Chess.com's report is roomy and simply scrolls; it doesn't squeeze to fit. */
+  --or-coach-size: 96px;
+  gap: 20px;
+  padding: 20px var(--or-panel-px) 20px;
+}
+
+.or-summary .or-speech-bubble,
+.or-loading .or-speech-bubble {
+  padding: 16px 20px;
+}
+
+.or-summary .or-bubble-body,
+.or-loading .or-bubble-body {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.or-move-review {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.or-eval-graph {
+  position: relative;
+  flex: 0 0 auto;
+  border-radius: var(--or-radius-xs);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.or-eval-graph.is-static {
+  cursor: default;
+}
+
+.or-eval-graph svg {
+  display: block;
+  border-radius: var(--or-radius-xs);
+}
+
+.or-graph-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1.5px #312e2b;
+  pointer-events: none;
+}
+
+.or-graph-dot.is-minor {
+  width: 6px;
+  height: 6px;
+}
+
+.or-graph-dot.is-active {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.or-graph-tooltip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: var(--or-radius-xs);
+  background: var(--or-overlay);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.or-sum-grid {
+  /* Chess.com: the labels take the first third, each player a third, and the move-type icon
+     sits on the line between the two player columns. */
+  --or-col-score: 80px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 0 minmax(0, 1fr);
+  column-gap: 0;
+  align-items: center;
+}
+
+.or-sum-row {
+  display: contents;
+}
+
+.or-sum-label {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  font-family: var(--or-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--or-text-boldest);
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.or-sum-label.is-button {
+  cursor: pointer;
+}
+
+.or-sum-label.is-button:hover:not(:disabled) {
+  color: #ffffff;
+}
+
+.or-sum-label.is-button:disabled {
+  cursor: default;
+}
+
+.or-sum-cell {
+  display: flex;
+  justify-content: center;
+}
+
+.or-sum-row.is-players .or-sum-cell {
+  align-self: end;
+}
+
+/* "Players" lines up with the middle of the avatars. */
+.or-sum-row.is-players .or-sum-label {
+  align-self: end;
+  padding-bottom: 29px;
+}
+
+.or-sum-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.or-sum-player-name {
+  max-width: 100%;
+  font-family: var(--or-font-heading);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--or-text-boldest);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.or-sum-avatar {
+  box-sizing: border-box;
+  width: 80px;
+  height: 80px;
+  border-radius: var(--or-radius-sm);
+  overflow: hidden;
+  background: #3c3a37;
+}
+
+/* The winner's picture gets Chess.com's green frame. */
+.or-sum-avatar.is-winner {
+  border: 3px solid var(--or-green);
+}
+
+.or-sum-avatar img,
+.or-sum-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.or-sum-row.is-accuracy > * {
+  margin-top: 12px;
+}
+
+.or-score-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--or-col-score);
+  height: 44px;
+  border-radius: var(--or-radius-sm);
+  font-family: var(--or-font-heading);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.or-score-box.is-small {
+  height: 44px;
+  font-size: 22px;
+}
+
+.or-score-box.is-white {
+  background: #ffffff;
+  color: #312e2b;
+}
+
+.or-score-box.is-black {
+  background: var(--or-eval-black);
+  color: #ffffff;
+}
+
+.or-sum-divider {
+  grid-column: 1 / -1;
+  height: 1px;
+  margin: 20px 0 10px;
+  background: var(--or-divider);
+}
+
+.or-sum-row.is-class > * {
+  height: 50px;
+}
+
+.or-sum-row.is-class > .or-sum-count {
+  height: 40px;
+}
+
+.or-sum-count {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: var(--or-text-faint);
+  font-family: var(--or-font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.or-sum-count:hover:not(:disabled) {
+  background: var(--or-subtle);
+}
+
+.or-sum-count:disabled {
+  cursor: default;
+}
+
+.or-sum-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+}
+
+.or-sum-icon > * {
+  flex-shrink: 0;
+}
+
+.or-sum-row.is-rating > * {
+  height: 56px;
+}
+
+.or-sum-row.is-phase > * {
+  height: 50px;
+}
+
+.or-phase-btn {
+  display: inline-flex;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: transform 100ms ease, filter 120ms ease;
+}
+
+.or-phase-btn:hover {
+  filter: brightness(1.1);
+  transform: scale(1.06);
+}
+
+.or-phase-empty {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+/* Analysing: the report's own layout, with placeholders where the numbers will go. */
+.or-skel-box {
+  display: block;
+  width: var(--or-col-score);
+  height: 44px;
+  border-radius: var(--or-radius-sm);
+  background: rgba(255, 255, 255, 0.72);
+  animation: or-skel 1.4s ease-in-out infinite;
+}
+
+.or-skel-box.is-black {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.or-skel-dot {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  opacity: 0.35;
+}
+
+@keyframes or-skel {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .or-skel-box {
+    animation: none;
+  }
+}
+
+.or-loading-graph {
+  position: relative;
+  border-radius: var(--or-radius-xs);
+  background: #403d39;
+}
+
+/* The empty graph's midline, visible ahead of the reveal. */
+.or-loading-graph::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(128, 128, 128, 0.55);
+}
+
+/* The graph is drawn in full and uncovered left to right at the engine's pace. */
+.or-loading-reveal {
+  position: relative;
+  will-change: clip-path;
+}
+
+.or-loading-pct {
+  z-index: 1;
+}
+
+.or-loading-pct {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffffff;
+  font-family: var(--or-font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.or-loading-meta {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  color: var(--or-text-subtle);
+  font-size: 12px;
+}
+
+.or-sum-footnote {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--or-text-subtle);
+  text-align: center;
+}
+
+/* ==========================================================================
+   Move review
+   ========================================================================== */
+/* ==========================================================================
+   Interactive Variation & Possibilities Card
+   ========================================================================== */
+.or-variation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 10px 8px;
+  border-radius: var(--or-radius-sm);
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 13px;
+  color: var(--or-text);
+  animation: or-bubble-in 150ms ease-out;
+}
+
+.or-variation-card.is-compact {
+  padding: 8px 10px;
+}
+
+.or-variation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.or-variation-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--or-text-boldest);
+  white-space: nowrap;
+}
+
+.or-variation-title > svg {
+  color: var(--or-green-light);
+}
+
+.or-variation-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+
+.or-var-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--or-radius-xs);
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--or-text-bolder);
+  cursor: pointer;
+}
+
+.or-var-step-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.or-var-step-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.or-var-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.or-var-chip,
+.or-poss-chip,
+.or-pv-move-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--or-radius-xs);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--or-text-bolder);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.or-var-chip:hover,
+.or-poss-chip:hover,
+.or-pv-move-chip:hover {
+  background: rgba(129, 182, 76, 0.28);
+  color: #ffffff;
+}
+
+.or-var-chip.is-active {
+  background: var(--or-green);
+  color: #ffffff;
+}
+
+.or-var-num {
+  color: var(--or-text-subtle);
+  font-weight: 500;
+  margin-right: 1px;
+}
+
+.or-var-chip.is-active .or-var-num {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.or-poss-depth {
+  font-weight: 600;
+  color: var(--or-green-light);
+}
+
+.or-poss-loading {
+  font-size: 12px;
+  color: var(--or-text-subtle);
+  font-style: italic;
+}
+
+.or-poss-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.or-poss-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.or-poss-row .or-eval-pill {
+  min-width: 44px;
+  padding: 2px 4px;
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.or-poss-chips {
+  /* One line per idea: what doesn't fit is left out rather than wrapped. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+  height: 23px;
+  overflow: hidden;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.or-move-list {
+  flex: 1 1 auto;
+  min-height: 72px;
+  margin: 0 calc(var(--or-panel-px) * -1);
+  border-top: 1px solid var(--or-divider);
+  overflow-y: auto;
+  padding-bottom: 16px;
+  /* A row cut off at the bottom fades out instead of being sliced against the graph. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.or-move-empty {
+  padding: 20px var(--or-panel-px);
+  text-align: center;
+  font-size: 13px;
+  color: var(--or-text-subtle);
+}
+
+.or-move-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  height: 30px;
+  /* Chess.com move rows keep 15px side padding at every sidebar width. */
+  padding: 0 15px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--or-text-subtle);
+}
+
+.or-move-row.is-dark {
+  background: var(--or-subtlest);
+}
+
+.or-move-num {
+  color: var(--or-text-subtle);
+}
+
+.or-move-cell {
+  min-width: 0;
+}
+
+.or-move-btn {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 6px 0 3px;
+  border: none;
+  border-radius: var(--or-radius-xs);
+  background: transparent;
+  color: var(--or-text-bolder);
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  cursor: pointer;
+  --or-figurine-detail: #2c2a27;
+}
+
+.or-move-badge-slot {
+  display: inline-flex;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.or-move-btn.is-badged {
+  color: var(--or-move-color);
+}
+
+.or-move-btn:hover {
+  background: var(--or-subtle);
+}
+
+.or-move-btn.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--or-text-boldest);
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.or-san {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.or-figurine {
+  display: inline-block;
+  width: 1.22em;
+  height: 1.22em;
+  margin: -0.12em 0 -0.12em -0.05em;
+  vertical-align: -0.2em;
+  color: currentColor;
+  --or-figurine-detail: #2c2a27;
+}
+
+.or-figurine svg {
+  display: block;
+}
+
+.or-piece-mask {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+}
+
+.or-move-clocks {
+  display: grid;
+  grid-template-columns: 44px 44px;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--or-text-subtle);
+  text-align: right;
+}
+
+.or-move-graph {
+  flex: 0 0 auto;
+  padding-top: 6px;
+  padding-bottom: 2px;
+}
+
+.or-sum-expand {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 26px;
+  margin: -2px 0 -4px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: var(--or-text-subtle);
+  cursor: pointer;
+}
+
+.or-sum-expand:hover {
+  background: var(--or-subtle);
+  color: var(--or-text-bolder);
+}
+
+.or-move-ellipsis {
+  padding-left: 24px;
+  color: var(--or-text-subtle);
+}
+
+/* Side line listed inside the move list (Chess.com style). */
+.or-var-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: 2px 15px 4px 44px;
+  padding: 6px 0 6px 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.16);
+}
+
+.or-var-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 5px;
+  border: none;
+  border-radius: var(--or-radius-xs);
+  background: transparent;
+  color: var(--or-text-bolder);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  --or-figurine-detail: #2c2a27;
+}
+
+.or-var-move:hover {
+  background: var(--or-subtle);
+}
+
+.or-var-move.is-best {
+  color: #95bb4a;
+}
+
+.or-var-move.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--or-text-boldest);
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.or-move-end-actions {
+  display: flex;
+  gap: 8px;
+  padding: 12px 15px 8px;
+}
+
+.or-move-end-actions > .or-btn-secondary {
+  flex: 1 1 0;
+}
+
+/* Settings / flip / sound on the board's right edge: always visible, brighter on hover. */
+.or-board-stage {
+  position: relative;
+}
+
+.or-board-controls {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 4px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0.6;
+  transition: opacity 140ms ease;
+}
+
+.or-board-column:hover .or-board-controls,
+.or-board-controls:focus-within {
+  opacity: 1;
+}
+
+.or-board-controls.is-bottom {
+  top: auto;
+  bottom: 0;
+}
+
+/* Full screen (the maximize control): Chess.com's page colour behind the review. */
+:host(:fullscreen) {
+  background: #302e2b !important;
+}
+
+:host(:fullscreen) .or-workspace {
+  padding: 24px;
+}
+
+.or-board-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--or-radius-xs);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+}
+
+.or-board-ctl:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.or-move-result {
+  padding: 8px 15px;
+  text-align: center;
+  color: var(--or-text-bolder);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* ==========================================================================
+   Analysis tab
+   ========================================================================== */
+.or-analysis-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--or-text);
+}
+
+.or-analysis-engine {
+  font-weight: 600;
+  color: var(--or-text-bolder);
+}
+
+.or-pv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.or-pv-line-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 4px 4px 0;
+  border-radius: var(--or-radius-xs);
+}
+
+.or-pv-line-row .or-eval-pill {
+  margin-top: 1px;
+}
+
+.or-pv-moves-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.or-pv-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 4px 2px 0;
+  border: none;
+  border-radius: var(--or-radius-xs);
+  background: transparent;
+  color: var(--or-text-bolder);
+  text-align: left;
+  cursor: pointer;
+}
+
+.or-pv-line:hover {
+  background: var(--or-subtler);
+}
+
+.or-pv-moves {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.or-pv-empty {
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--or-text-subtle);
+}
+
+.or-pv-terminal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--or-text);
+}
+
+.or-analysis-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--or-text-subtle);
+}
+
+.or-analysis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+/* Labels stay on one line; a narrow panel moves a whole button to the next row instead. */
+.or-analysis-actions .or-ghost-btn {
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Loading + error
+   ========================================================================== */
+.or-progress {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--or-subtle);
+  overflow: hidden;
+}
+
+.or-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--or-green);
+  transition: width 200ms ease;
+}
+
+.or-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -6px;
+  font-size: 12px;
+  color: var(--or-text-subtle);
+}
+
+.or-error-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px var(--or-panel-px);
+}
+
+.or-error-detail {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #ecebe8;
+  font-size: 12px;
+  line-height: 17px;
+  color: #6b6865;
+  word-break: break-word;
+}
+
+.or-error-actions {
+  display: flex;
+  gap: 8px;
+  padding-left: calc(var(--or-coach-size) + var(--or-coach-gap));
+}
+
+/* ==========================================================================
+   Settings modal
+   ========================================================================== */
+.or-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.or-modal {
+  width: 100%;
+  max-width: 460px;
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  border-radius: var(--or-radius-md);
+  background: linear-gradient(180deg, #312e2b 0%, #2c2a27 100%);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  color: var(--or-text);
+  font-size: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+/* The modal scrolls; its sections must keep their natural height instead of shrinking. */
+.or-modal > * {
+  flex-shrink: 0;
+}
+
+.or-modal-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--or-font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--or-text-boldest);
+}
+
+.or-section-label {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--or-text-subtle);
+}
+
+.or-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.or-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--or-text);
+}
+
+.or-field select,
+.or-field input[type='text'],
+.or-field input[type='password'] {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--or-radius-sm);
+  background: var(--or-input);
+  color: var(--or-text-bolder);
+  font-size: 14px;
+}
+
+.or-field select option {
+  background: #312e2b;
+}
+
+.or-field select:focus,
+.or-field input:focus {
+  outline: none;
+  border-color: var(--or-green);
+  box-shadow: 0 0 0 2px rgba(129, 182, 76, 0.35);
+}
+
+.or-field-help {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--or-text-subtle);
+}
+
+.or-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--or-text);
+  cursor: pointer;
+}
+
+.or-toggle-row input[type='checkbox'],
+.or-volume-row input[type='range'] {
+  accent-color: var(--or-green);
+}
+
+.or-toggle-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+
+.or-volume-row {
+  display: grid;
+  grid-template-columns: 32px auto 1fr 42px;
+  align-items: center;
+  gap: 8px;
+}
+
+.or-volume-label {
+  font-size: 14px;
+  color: var(--or-text);
+}
+
+.or-volume-row input[type='range'] {
+  width: 100%;
+}
+
+.or-volume-row input[type='range']:disabled {
+  opacity: 0.4;
+}
+
+.or-volume-value {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--or-text-bolder);
+}
+
+.or-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--or-divider);
+}
+
+.or-shortcuts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+.or-shortcut-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--or-text);
+  min-width: 0;
+}
+
+.or-shortcut-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.or-kbd {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  font-family: var(--or-font);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--or-text-boldest);
+}
+
+/* ==========================================================================
+   Narrow panel (340px–375px): tighten spacing & columns cleanly
+   ========================================================================== */
+@container or-panel (max-width: 375px) {
+  .or-summary,
+  .or-move-review,
+  .or-loading,
+  .or-analysis,
+  .or-error-card {
+    --or-panel-px: 12px;
+    --or-coach-size: 60px;
+    --or-coach-gap: 12px;
+  }
+  .or-speech-bubble {
+    padding: 9px 10px 10px;
+  }
+  .or-bubble-headline {
+    gap: 5px;
+  }
+  .or-bubble-headline-text {
+    font-size: 14.5px;
+    line-height: 19px;
+  }
+  .or-speech-bubble .or-eval-pill {
+    min-width: 42px;
+    font-size: 12px;
+    padding: 2px 4px;
+  }
+  .or-bubble-body {
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+  /* Stay roomy like Chess.com (the report scrolls); only trim what would overflow. */
+  .or-summary,
+  .or-loading {
+    --or-coach-size: 80px;
+  }
+  .or-summary .or-bubble-body,
+  .or-loading .or-bubble-body {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .or-sum-grid {
+    --or-col-score: 72px;
+  }
+  .or-sum-label {
+    font-size: 16px;
+  }
+  .or-sum-avatar {
+    width: 68px;
+    height: 68px;
+  }
+  .or-sum-row.is-players .or-sum-label {
+    padding-bottom: 23px;
+  }
+  .or-move-row {
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .or-move-clocks {
+    grid-template-columns: 38px 38px;
+    font-size: 10.5px;
+  }
+}
+
+/* ==========================================================================
+   Narrow containers: stack the sidebar under the board
+   ========================================================================== */
+@media (max-width: 900px) {
+  /* Only once the panel really is stacked: side by side, the board leaves room for it. */
+  .or-board-column {
+    --or-board: min(calc(100cqw - var(--or-eval-w) - var(--or-gap-board)), 640px);
+  }
+  .or-workspace {
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+    container-type: inline-size;
+    height: auto;
+    min-height: var(--or-ws-height, 100vh);
+  }
+  .or-panel {
+    width: 100%;
+    max-width: calc(640px + var(--or-eval-w) + var(--or-gap-board));
+    flex: 0 0 auto;
+    height: 640px;
+  }
+  /* No gap beside the board when stacked: keep the controls on the board's corner. */
+  .or-board-controls {
+    left: auto;
+    right: 4px;
+    top: 4px;
+    z-index: 6;
+    flex-direction: row;
+    padding: 2px;
+    border-radius: var(--or-radius-sm, 4px);
+    background: rgba(0, 0, 0, 0.45);
+    opacity: 1;
+  }
+  .or-board-controls.is-bottom {
+    top: auto;
+    bottom: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .or-piece,
+  .or-eval-fill-white,
+  .or-progress-fill,
+  .or-phase-btn {
+    transition: none;
+  }
+  .or-workspace,
+  .or-board-badge,
+  /* The per-class glow/shake rules are more specific than .or-board-badge, so list them too. */
+  .or-board-badge.is-brilliant,
+  .or-board-badge.is-great,
+  .or-board-badge.is-blunder,
+  .or-piece.is-vanishing,
+  .or-arrow-group,
+  .or-bubble-content,
+  .or-variation-card,
+  .or-sq-hint,
+  .or-coach-avatar-img.is-enter,
+  .or-coach-avatar-wrap.is-thinking::after,
+  .or-drawer {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Playground chrome: slim left rail + drawer (playground only)
+   ========================================================================== */
+.or-playground {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.or-rail {
+  flex: 0 0 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 12px 6px;
+  background: #262421;
+  z-index: 60;
+}
+
+.or-rail-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 12px;
+  border-radius: var(--or-radius-md);
+  background: var(--or-green);
+  color: #ffffff;
+  box-shadow: inset 0 -2px 0 var(--or-green-dark);
+}
+
+.or-rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 0 7px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: var(--or-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.or-rail-item > svg {
+  color: var(--or-text-subtle);
+}
+
+.or-rail-item:hover,
+.or-rail-item.is-active {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--or-text-boldest);
+}
+
+.or-rail-item.is-active > svg {
+  color: var(--or-green);
+}
+
+.or-playground-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.or-drawer-scrim {
+  position: fixed;
+  inset: 0 0 0 72px;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.or-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 72px;
+  z-index: 55;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 16px;
+  background: #2b2926;
+  box-shadow: 8px 0 24px rgba(0, 0, 0, 0.35);
+  animation: or-drawer-in 160ms ease-out;
+}
+
+@keyframes or-drawer-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+
+.or-drawer-title {
+  margin: 0;
+  font-family: var(--or-font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--or-text-boldest);
+}
+
+.or-drawer-text {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--or-text);
+}
+
+.or-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.or-game-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  row-gap: 2px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: var(--or-subtler);
+  color: var(--or-text-bolder);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.or-game-item:hover {
+  background: var(--or-subtle);
+}
+
+.or-game-item.is-active {
+  box-shadow: inset 3px 0 0 var(--or-green);
+}
+
+.or-game-players {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.or-game-players em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--or-text-subtle);
+}
+
+.or-game-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.or-game-dot.is-white {
+  background: #ffffff;
+}
+
+.or-game-dot.is-black {
+  background: #000000;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.or-game-result {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--or-text);
+}
+
+.or-pgn-input {
+  width: 100%;
+  min-height: 200px;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--or-radius-sm);
+  background: var(--or-input);
+  color: var(--or-text-bolder);
+  font-family: var(--or-font);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.or-pgn-input:focus {
+  outline: none;
+  border-color: var(--or-green);
+  box-shadow: 0 0 0 2px rgba(129, 182, 76, 0.35);
+}
+
+.or-drawer-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ff7769;
+}
+
+.or-drawer .or-btn-primary {
+  flex: 0 0 auto;
+}
+
+/* ==========================================================================
+   Coach picker (Settings) and Chess.com coaches
+   ========================================================================== */
+.or-coach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+  flex: 0 0 auto;
+  max-height: 252px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.or-coach-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 6px;
+  border: none;
+  border-radius: var(--or-radius-md);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--or-text);
+  cursor: pointer;
+}
+
+.or-coach-tile:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.or-coach-tile.is-selected {
+  box-shadow: inset 0 0 0 2px var(--or-green);
+}
+
+.or-coach-tile.is-selected .or-coach-tile-name {
+  color: #95bb4a;
+}
+
+.or-coach-tile.is-unavailable {
+  display: none;
+}
+
+.or-coach-tile-img {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+
+.or-coach-tile-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.or-coach-tile.is-knight .or-coach-tile-img img {
+  border-radius: 50%;
+}
+
+.or-coach-tile-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--or-text-bolder);
+}
+
+.or-coach-tile-tag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--or-green);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 14px;
+}
+
+.or-field-help a {
+  color: #95bb4a;
+  font-weight: 600;
+}
+
+.or-field-help code {
+  font-size: 11.5px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Chess.com's coaches are frameless busts, a little larger than the knight's disc. */
+.or-coach-avatar-wrap.is-chesscom {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.or-coach-avatar-wrap.is-chesscom .or-coach-avatar-img {
+  border-radius: 0;
+  object-fit: contain;
+  transform: scale(1.14);
+  transform-origin: 50% 100%;
+}
+
+.or-loading .or-sum-count {
+  pointer-events: none;
+}

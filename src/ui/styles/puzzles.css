@@ -1,0 +1,910 @@
+/* ==========================================================================
+   Puzzles. Sizes measured on Chess.com's /puzzles pages: 72px header with a 31px title, 24px side
+   padding, 48px controls, 56px menu buttons. The board has no player rows, so it fills the height.
+   ========================================================================== */
+.or-workspace.is-puzzles {
+  --or-player-h: 0px;
+  --or-gap-board: 0px;
+  --or-eval-w: 0px;
+}
+
+.or-workspace.is-puzzles .or-panel {
+  --or-coach-size: 64px;
+}
+
+.or-feature-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.or-pz-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: 0 0 72px;
+  padding: 0 44px;
+  background: var(--or-panel-header);
+}
+
+.or-pz-header h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--or-text-bolder);
+  font-family: var(--or-font-heading);
+  font-size: 31px;
+  font-weight: 800;
+  line-height: 36px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.or-pz-free {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: var(--or-radius-sm);
+  /* The blue of the Free Puzzles button on Chess.com's page. */
+  background: #1f6db8;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+@container or-panel (max-width: 434px) {
+  .or-pz-header {
+    gap: 8px;
+    padding: 0 12px 0 44px;
+  }
+
+  .or-pz-header h1 {
+    font-size: 23px;
+  }
+
+  .or-pz-header .or-feature-icon {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@container or-panel (max-width: 330px) {
+  .or-pz-header h1 {
+    font-size: 19px;
+  }
+}
+
+.or-pz-back {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  border: none;
+  background: transparent;
+  color: var(--or-text-subtle);
+  cursor: pointer;
+}
+
+.or-pz-back:hover {
+  color: var(--or-text-boldest);
+}
+
+.or-pz-body {
+  gap: 16px;
+  padding: 24px;
+}
+
+.or-panel-body > .or-pz-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Coach */
+.is-puzzles .or-speech-bubble {
+  align-self: flex-start;
+  min-height: 56px;
+  padding: 12px 14px;
+}
+
+.or-pz-bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.or-pz-bubble-head:last-child {
+  min-height: 32px;
+}
+
+.or-pz-bubble-text {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.or-pz-bubble-head + .or-pz-bubble-text {
+  margin-top: 6px;
+}
+
+.or-pz-bulb {
+  color: #e6a919;
+}
+
+.or-pz-side {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #8b8987;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.or-pz-side.is-b {
+  border-color: #312e2b;
+  background: #312e2b;
+}
+
+/* Menu */
+.or-pz-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 24px 24px;
+}
+
+.or-pz-menu .is-xl {
+  flex: none;
+  min-height: 60px;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.or-pz-menu .or-btn-secondary.is-xl {
+  gap: 10px;
+}
+
+.or-pz-stats {
+  display: flex;
+  gap: 2px;
+}
+
+.or-pz-stat {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 4px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.or-pz-stat-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--or-text-boldest);
+  font-family: var(--or-font-heading);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.or-pz-stat-label {
+  color: var(--or-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.or-pz-levels,
+.or-pz-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.or-pz-levels .or-btn-secondary {
+  justify-content: space-between;
+}
+
+.or-pz-level-rating {
+  color: var(--or-text-subtle);
+}
+
+.or-pz-modes .or-btn-secondary {
+  min-height: 56px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.is-puzzles .or-btn-secondary.is-picked {
+  outline: 2px solid var(--or-green);
+  outline-offset: 1px;
+}
+
+.or-pz-note {
+  margin: 0;
+  color: var(--or-text);
+  font-size: 13px;
+  text-align: center;
+}
+
+.or-pz-menu-row {
+  display: flex;
+  gap: 8px;
+}
+
+.or-pz-menu-row > button {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 17px !important;
+  white-space: nowrap;
+}
+
+.or-pz-menu-row .or-feature-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.or-pz-hub {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow: hidden;
+  background: #35602f;
+}
+
+.or-pz-hub > .or-coach-row {
+  position: absolute;
+  inset: 16px 24px auto;
+  pointer-events: none;
+}
+
+.or-pz-path {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.035) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.035) 75%) 0 0 / 72px 42px,
+    #35602f;
+  scrollbar-width: none;
+}
+
+.or-pz-path::-webkit-scrollbar {
+  display: none;
+}
+
+.or-pz-path svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  font-family: var(--or-font-heading);
+}
+
+.or-pz-level {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 10px;
+  color: var(--or-text-bolder);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.or-pz-menu > .or-pz-level {
+  flex: none;
+  padding-bottom: 4px;
+}
+
+.or-pz-level-track {
+  flex: 1;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.or-pz-level-track > div {
+  height: 100%;
+  border-radius: 5px;
+  background: var(--or-green);
+  transition: width 400ms ease-out;
+}
+
+/* Solving */
+.or-pz-about {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.or-pz-about-rating {
+  color: var(--or-text-bolder);
+  font-weight: 600;
+}
+
+.or-pz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.or-pz-chip {
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--or-text-bolder);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.or-pz-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: auto;
+}
+
+.or-pz-clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--or-text);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.or-pz-rating {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.or-pz-rating-value {
+  color: var(--or-text-boldest);
+  font-family: var(--or-font-heading);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 40px;
+}
+
+.or-pz-change {
+  font-size: 18px;
+  font-weight: 700;
+  animation: or-pz-change-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.or-pz-change.is-up {
+  color: var(--or-green-hover);
+}
+
+.or-pz-change.is-down {
+  color: #ff7769;
+}
+
+.or-pz-change.is-none {
+  color: var(--or-text-subtle);
+  font-size: 13px;
+}
+
+@keyframes or-pz-change-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.or-pz-streak {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 6px;
+  color: var(--or-text);
+  font-weight: 600;
+}
+
+.or-pz-controls {
+  padding: 16px 24px 8px;
+}
+
+.or-pz-primary {
+  display: flex;
+  gap: 5px;
+}
+
+.or-pz-primary > button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.or-pz-primary > .is-wide {
+  flex-grow: 2;
+}
+
+.or-pz-primary > .is-hint {
+  font-size: 17px;
+}
+
+.is-puzzles .or-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.is-puzzles .or-btn-secondary.is-danger {
+  background: linear-gradient(180deg, #ff5b4a 0%, #f0402f 12%, #dd3024 88%, #c02419 100%);
+  color: #ffffff;
+}
+
+.is-puzzles .or-btn-secondary.is-danger > svg {
+  color: #ffffff;
+}
+
+.or-pz-tray {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+
+.or-pz-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--or-text-bolder);
+}
+
+.or-pz-empty p {
+  margin: 0;
+}
+
+/* Rush */
+.or-pz-rush-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.or-pz-rush-side {
+  padding: 8px 14px;
+  border-radius: var(--or-radius-sm);
+  background: #ffffff;
+  color: #312e2b;
+  font-weight: 700;
+}
+
+.or-pz-rush-side.is-b {
+  background: #161512;
+  color: #ffffff;
+}
+
+.or-pz-rush-clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--or-text-boldest);
+  font-family: var(--or-font-heading);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.or-pz-rush-clock.is-low {
+  color: #ff7769;
+}
+
+.or-pz-rush-score {
+  color: var(--or-text-boldest);
+  font-family: var(--or-font-heading);
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 80px;
+  text-align: center;
+}
+
+.or-pz-over {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+}
+
+.or-pz-over-note {
+  color: var(--or-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.or-pz-ticks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+
+.or-pz-tick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 0;
+  border: none;
+  border-radius: var(--or-radius-sm);
+  background: transparent;
+  color: var(--or-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 14px;
+}
+
+button.or-pz-tick {
+  cursor: pointer;
+}
+
+button.or-pz-tick:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Custom */
+.or-pz-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 12px 24px;
+  background: rgba(0, 0, 0, 0.14);
+  color: var(--or-text);
+  font-weight: 600;
+}
+
+.or-pz-filters > * {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.or-pz-filters select,
+.or-pz-range input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--or-radius-xs);
+  background: #3c3936;
+  color: var(--or-text-bolder);
+  font: inherit;
+  font-weight: 400;
+}
+
+.or-pz-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.or-pz-range input {
+  appearance: textfield;
+}
+
+.or-pz-range input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.or-pz-themes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 24px;
+  background: rgba(0, 0, 0, 0.14);
+  color: var(--or-text);
+  font-weight: 600;
+}
+
+.or-pz-theme-group h2 {
+  margin: 0;
+  padding: 14px 24px 6px;
+  color: var(--or-text-boldest);
+  font-family: var(--or-font-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.or-pz-theme {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 24px;
+  color: var(--or-text-bolder);
+  cursor: pointer;
+}
+
+.or-pz-theme:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.or-pz-theme input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--or-green);
+}
+
+.or-pz-theme-name {
+  flex: 1;
+}
+
+.or-pz-theme-score {
+  color: var(--or-text-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   Rewards. Timings follow Chess.com's: speech 250ms, flame 0 → 1.5 → 1, and a celebration whose
+   icon lands from twice its size while the text rises.
+   -------------------------------------------------------------------------- */
+.or-pz-say {
+  animation: or-pz-say 250ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes or-pz-say {
+  from {
+    opacity: 0;
+    transform: translateX(-25px);
+  }
+}
+
+.or-sq-burst {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  width: 12.5%;
+  height: 12.5%;
+  pointer-events: none;
+}
+
+/* The square itself is placed with a transform, so the ring grows on its own element. */
+.or-sq-burst::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 4px rgba(255, 255, 255, 0.9),
+    0 0 24px 6px rgba(172, 206, 89, 0.9);
+  animation: or-sq-burst 520ms cubic-bezier(0, 0, 0.2, 1) 90ms;
+}
+
+@keyframes or-sq-burst {
+  from {
+    opacity: 0.95;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.or-board-badge.is-correct {
+  animation: or-badge-pop 320ms cubic-bezier(0.34, 1.8, 0.64, 1);
+}
+
+.or-board-badge.is-incorrect {
+  animation:
+    or-badge-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    or-badge-shake 220ms ease-in-out 180ms;
+}
+
+.or-pz-fly,
+.or-pz-party {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.or-pz-fly > span {
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+}
+
+.or-pz-flame {
+  display: inline-block;
+  transform-origin: 50% 90%;
+  animation: or-pz-flame 450ms ease-out;
+}
+
+@keyframes or-pz-flame {
+  0% {
+    transform: scale(0);
+  }
+  50% {
+    transform: scale(1.5);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.or-pz-level-track > div {
+  animation: or-pz-grow 400ms ease-out;
+}
+
+@keyframes or-pz-grow {
+  from {
+    width: 0;
+  }
+}
+
+.or-pz-party {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqw;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  animation: or-pz-party 2100ms linear both;
+}
+
+@keyframes or-pz-party {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  9%,
+  86% {
+    opacity: 1;
+  }
+}
+
+.or-pz-party-icon {
+  width: 30cqw;
+  animation: or-pz-land 360ms cubic-bezier(0.3, 0, 0.3, 1.4) 80ms both;
+}
+
+.or-pz-party-icon > * {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--or-font-heading);
+}
+
+@keyframes or-pz-land {
+  from {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+
+.or-pz-party-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #ffffff;
+  font-family: var(--or-font-heading);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  animation: or-pz-rise 420ms cubic-bezier(0, 0, 0.2, 1) 300ms both;
+}
+
+.or-pz-party-text > span {
+  font-size: 4cqw;
+  font-weight: 700;
+}
+
+.or-pz-party-text > strong {
+  font-size: 10cqw;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+@keyframes or-pz-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+}
+
+.or-pz-party > i {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 1.8cqw;
+  height: 2.8cqw;
+  border-radius: 2px;
+  opacity: 0;
+  animation: or-pz-confetti 1300ms cubic-bezier(0.1, 0.8, 0.4, 1) both;
+}
+
+@keyframes or-pz-confetti {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(calc(var(--spin) * 0.6));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 18cqw)) rotate(var(--spin));
+  }
+}
+
+.or-pz-hop {
+  animation: or-pz-hop 700ms ease-in-out 350ms both;
+}
+
+@keyframes or-pz-hop {
+  0% {
+    transform: translate(var(--dx), var(--dy));
+  }
+  45% {
+    transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2 - 34px));
+  }
+  80% {
+    transform: translate(0, 0) scale(1.08, 0.88);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.or-pz-tick-in {
+  animation: or-pz-flame 420ms ease-out 700ms both;
+}
+
+.or-pz-rush-score.is-bump {
+  animation: or-pz-bump 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes or-pz-bump {
+  from {
+    transform: scale(1.35);
+  }
+}
+
+.or-pz-tick {
+  animation: or-pz-tick 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes or-pz-tick {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .or-pz-change,
+  .or-pz-say,
+  .or-sq-burst::after,
+  .or-board-badge.is-correct,
+  .or-board-badge.is-incorrect,
+  .or-pz-flame,
+  .or-pz-level-track > div,
+  .or-pz-hop,
+  .or-pz-tick-in,
+  .or-pz-rush-score.is-bump,
+  .or-pz-tick {
+    animation: none;
+  }
+}

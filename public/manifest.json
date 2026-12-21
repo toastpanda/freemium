@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "OpenReview for Chess.com",
+  "short_name": "OpenReview",
+  "version": "0.4.2",
+  "description": "Free, unlimited local Stockfish Game Review and puzzles right inside Chess.com.",
+  "permissions": ["storage", "offscreen", "activeTab"],
+  "host_permissions": [
+    "https://www.chess.com/*",
+    "https://lichess.org/*",
+    "https://stockfish.online/*",
+    "https://chess-api.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "OpenReview for Chess.com",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/index.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/*"],
+      "js": ["content/index.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["engine/*", "icons/*", "coach/*"],
+      "matches": ["https://www.chess.com/*"]
+    }
+  ]
+}
