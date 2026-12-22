@@ -18,4 +18,4 @@ for (const [kind, name] of Object.entries(zip)) {
 html = html.replace(/(data-version>)[^<]+/g, `$1${version}`);
 fs.writeFileSync(page, html);
 console.log(`The site now links to ${version}. Publish both zips as GitHub release v${version} before pushing the site:`);
-console.log(`gh release create v${version} release/${zip.small} release/${zip.full} --repo goodakag/openreview-chess-com --title "OpenReview ${version}"`);
+console.log(`gh release create v${version} release/${zip.small} release/${zip.full} --repo toastpanda/openreview-chess-com --title "OpenReview ${version}"`);
