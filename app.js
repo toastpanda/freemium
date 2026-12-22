@@ -212,7 +212,8 @@ const talk = (root) => ({ kind, title, text, score = '', face }) => {
   $('p', root).textContent = text;
   $('.score', root).textContent = score;
   const src = `img/coach-${face}.webp`;
-  if (!$('img', root).src.endsWith(src)) $('img', root).src = src;
+  const img = $('img', root);
+  if (img && !img.src.endsWith(src)) img.src = src;
 };
 const say = talk($('#review-coach'));
 const sayPuzzle = talk($('#puzzle-coach'));
@@ -347,12 +348,13 @@ const puzzles = {
 };
 
 {
-  $('#marks').innerHTML = Object.keys(MARKS).map((k) => `<li><span>${mark(k, false)}</span>${MARKS[k][0]}</li>`).join('');
   const jump = (to, mode) => { review.play(false); review.halt(); review.go(to, mode); };
   $('#next-key').addEventListener('click', () => jump(review.ply === LAST ? KEYS[0] : KEYS.find((k) => k > review.ply)));
   $('#best').addEventListener('click', () => jump(review.ply, review.mode === 'best' ? '' : 'best'));
   $('#retry').addEventListener('click', () => jump(30, 'retry'));
   $('#board').addEventListener('click', () => review.auto && review.play(false)); // a click stops the show
+  // The board lays itself out square by square
+  Object.values(board.squares).forEach((sq, i) => sq.style.setProperty('--wait', `${((i % 8) + (i >> 3)) * 30}ms`));
   review.goal = review.ply;
   review.render();
   if (!still.matches) review.play(true);
@@ -360,6 +362,15 @@ const puzzles = {
   $('#puzzle-next').addEventListener('click', () => puzzles.load(puzzles.index + 1));
   $('#hint').addEventListener('click', () => { puzzleBoard.picked = null; puzzleBoard.tap(puzzles.now.steps[puzzles.step + 1].from); });
   puzzles.load(0);
+  const tab = (name) => {
+    for (const t of ['review', 'puzzles']) {
+      $(`#tab-${t}`).setAttribute('aria-pressed', t === name);
+      $(`#view-${t}`).hidden = t !== name;
+    }
+    review.play(false);
+  };
+  $('#tab-review').addEventListener('click', () => tab('review'));
+  $('#tab-puzzles').addEventListener('click', () => tab('puzzles'));
   // The other side plays its move once you get there
   new IntersectionObserver(([e], watch) => {
     if (!e.isIntersecting) return;
@@ -385,7 +396,10 @@ const puzzles = {
   for (const f of $$('[data-spots]')) {
     const spots = f.dataset.spots.split(';').map((s) => s.split(',').map(Number));
     const box = ([x, y, w, h], r = 1.6) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-    f.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 200 100" aria-hidden="true">
+    // Small targets get a closer look, zoomed toward their corner
+    f.style.setProperty('--zoom', f.dataset.zoom ?? 1);
+    f.style.setProperty('--from', `${spots[0][0] < 100 ? 0 : 100}% 0`);
+    $('.shot', f).insertAdjacentHTML('beforeend', `<svg viewBox="0 0 200 100" aria-hidden="true">
       <path class="dim" fill-rule="evenodd" d="M0 0h200v100H0z${spots.map((s) => box(s)).join('')}"/>
       ${spots.map((s) => `<path class="spot" d="${box(s)}"/>`).join('')}
       ${spots.length > 1 ? spots.map(([x, y, w, h], i) => {
@@ -404,11 +418,16 @@ const puzzles = {
     ? 'You’re on a phone or tablet. OpenReview only works on a computer, so open this page there to install it.'
     : 'You’ll need Chrome, Edge, Brave or Opera. OpenReview doesn’t work in this browser.';
 
+  $('#dots').innerHTML = steps.map((_, i) => `<button type="button" aria-label="Step ${i + 1}"></button>`).join('');
+  const dots = $$('#dots button');
+  dots.forEach((d, i) => d.addEventListener('click', () => show(i)));
+
   const show = (n) => {
     at = Math.max(0, Math.min(steps.length - 1, n));
     steps.forEach((s, i) => s.classList.toggle('is-on', i === at));
     $('#step-count').textContent = `${downloading && at === 0 ? 'Downloading now. ' : ''}Step ${at + 1} of ${steps.length}`;
-    $('#step-back').hidden = at === 0;
+    dots.forEach((d, i) => d.setAttribute('aria-current', i === at ? 'step' : 'false'));
+    $('#step-back').disabled = at === 0;
     $('#step-next').textContent = at === steps.length - 1 ? 'Done' : 'Next';
     dialog.scrollTop = 0;
   };
