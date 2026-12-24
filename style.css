@@ -13,7 +13,7 @@ img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: 3px; }
 b, strong { font-weight: 600; }
 h1, h2 { font-weight: 600; text-wrap: balance; }
-h1 { max-width: 12em; font-size: clamp(42px, 5.6vw, 88px); line-height: 0.98; letter-spacing: -0.03em; }
+h1 { max-width: 13em; font-size: clamp(52px, 7.4vw, 116px); line-height: 0.98; letter-spacing: -0.03em; }
 h2 { font-size: 40px; line-height: 44px; letter-spacing: -0.02em; }
 ul, ol { padding: 0; list-style: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -39,7 +39,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top nav a:hover { text-decoration: underline; }
 
 .hero { display: grid; justify-items: center; gap: 24px; padding: clamp(32px, 7vh, 80px) 24px 64px; text-align: center; }
-.lead { color: var(--soft); font-size: 23px; line-height: 32px; text-wrap: balance; }
+.lead { max-width: 30em; color: var(--soft); font-size: 23px; line-height: 32px; text-wrap: balance; }
 .hero .button { margin-top: 8px; }
 
 /* One window, two things to try */
@@ -90,6 +90,46 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .score { margin-left: auto; color: var(--soft); font-size: 17px; font-variant-numeric: tabular-nums; }
 .row { display: flex; gap: 10px; }
 .row .button { flex: 1; padding: 4px 8px; }
+
+/* Insights and openings */
+.view.is-insights { --gap: 16px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--gap); width: calc(var(--board) + 436px); max-width: 100%; }
+.card { padding: 20px 24px 24px; border-radius: 16px; background: rgb(0 0 0 / 0.24); font-size: 17px; line-height: 24px; }
+.card h2 { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 21px; line-height: 28px; letter-spacing: 0; }
+.card b { font-variant-numeric: tabular-nums; }
+.card p { display: flex; justify-content: space-between; margin: 16px 0 6px; color: rgb(255 255 255 / 0.72); }
+.card p b { color: #fff; }
+.card .figure { justify-content: flex-start; align-items: baseline; gap: 10px; margin: 0; }
+.figure b { font-size: 52px; line-height: 56px; letter-spacing: -0.02em; }
+.is-won { background: #81b64c; }
+.is-drawn { background: #a5a3a0; }
+.is-lost { background: #e8705f; }
+.wdl { display: flex; gap: 2px; height: 26px; border-radius: 6px; overflow: hidden; color: #171614; font-size: 15px; line-height: 26px; font-variant-numeric: tabular-nums; }
+.wdl i { flex: 1 1 0; min-width: 3px; font-style: normal; font-weight: 500; text-align: center; }
+.table { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; }
+.table .wdl { animation: grow 600ms var(--ease) backwards; }
+@keyframes grow { from { clip-path: inset(0 100% 0 0); } }
+.card .key { justify-content: flex-start; align-items: center; margin: 16px 0 0; font-size: 15px; }
+.key i { width: 11px; height: 11px; margin: 0 7px 0 18px; border-radius: 3px; }
+.key i:first-child { margin-left: 0; }
+.meter { display: block; height: 10px; border-radius: 5px; background: rgb(255 255 255 / 0.1); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 5px; background: #81b64c; animation: grow 600ms var(--ease) backwards; }
+.trend { position: relative; height: 172px; margin: 10px 0 8px; }
+.trend > span { position: absolute; left: 0; right: 0; border-top: 1px solid rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.6); font-size: 14px; line-height: 20px; }
+.trend > span:nth-of-type(3) { line-height: 0; text-indent: 0; padding-top: 0; }
+.plot { position: absolute; inset: 0 8px 0 56px; touch-action: pan-y; }
+.plot svg { width: 100%; height: 100%; overflow: visible; animation: grow 900ms var(--ease) backwards; }
+.plot polyline { fill: none; stroke: #81b64c; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.plot i { position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #81b64c; box-shadow: 0 0 0 3px var(--window); pointer-events: none; }
+#openings-board { margin-left: -20px; }
+.line strong { font-size: 24px; line-height: 30px; }
+.line p { min-height: 28px; margin-top: 4px; color: rgb(255 255 255 / 0.72); }
+.replies { flex: 1; display: grid; align-content: start; gap: 8px; }
+.replies button { display: grid; grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 10px; align-items: center; min-height: 52px; padding: 0 14px; border: 0; border-radius: 12px; background: rgb(0 0 0 / 0.24); text-align: left; transition: background-color 140ms; }
+.replies button:hover { background: var(--raised); }
+.replies button > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.replies p { color: rgb(255 255 255 / 0.72); }
+.window :focus-visible { outline-color: #fff; }
+.whose { margin-top: 24px; color: rgb(255 255 255 / 0.6); font-size: 16px; line-height: 24px; text-align: center; }
 
 .questions { width: min(768px, 100%); margin: 0 auto; padding: 0 24px 120px; }
 .questions h2 { margin-bottom: 24px; }
@@ -158,6 +198,16 @@ dialog .button.is-quiet:hover { background: #e0deda; }
   .view { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .stage { padding: 0; width: 100%; }
   .evalbar { display: none; }
+  .tabs { display: grid; grid-template-columns: repeat(4, auto); width: 100%; margin-bottom: 16px; }
+  .tabs button { padding: 0 4px; font-size: 16px; }
+  .view.is-insights { grid-template-columns: minmax(0, 1fr); --gap: 12px; }
+  .card { padding: 16px 16px 20px; }
+  .table { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .table span:first-child, .table b + span { grid-column: 1 / -1; }
+  .table b { line-height: 26px; margin-bottom: 8px; }
+  .table .wdl { margin-bottom: 8px; }
+  #openings-board { margin-left: 0; }
+  .replies { min-height: 292px; }
   .coach { grid-template-columns: 52px minmax(0, 1fr); gap: 14px; min-height: 150px; align-items: start; }
   .coach img { width: 52px; height: 52px; }
   .bubble { padding: 14px 16px; font-size: 17px; line-height: 24px; }
@@ -173,6 +223,10 @@ dialog .button.is-quiet:hover { background: #e0deda; }
   .install-foot { padding: 16px 16px 20px; }
   .install-foot .button { min-width: 88px; }
   .dots button { width: 22px; }
+}
+@media (max-width: 420px) {
+  .tabs button { font-size: 15px; }
+  .tabs span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

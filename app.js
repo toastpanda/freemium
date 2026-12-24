@@ -1,4 +1,5 @@
 import data from './data.js';
+import stats from './stats.js';
 import { MARKS, drawnPiece, mark, piece } from './art.js';
 
 const $ = (q, root = document) => root.querySelector(q);
@@ -363,14 +364,17 @@ const puzzles = {
   $('#hint').addEventListener('click', () => { puzzleBoard.picked = null; puzzleBoard.tap(puzzles.now.steps[puzzles.step + 1].from); });
   puzzles.load(0);
   const tab = (name) => {
-    for (const t of ['review', 'puzzles']) {
+    for (const t of ['review', 'puzzles', 'insights', 'openings']) {
       $(`#tab-${t}`).setAttribute('aria-pressed', t === name);
       $(`#view-${t}`).hidden = t !== name;
     }
+    $('#whose').hidden = name === 'review' || name === 'puzzles';
     review.play(false);
   };
   $('#tab-review').addEventListener('click', () => tab('review'));
   $('#tab-puzzles').addEventListener('click', () => tab('puzzles'));
+  $('#tab-insights').addEventListener('click', () => tab('insights'));
+  $('#tab-openings').addEventListener('click', () => tab('openings'));
   // The other side plays its move once you get there
   new IntersectionObserver(([e], watch) => {
     if (!e.isIntersecting) return;
@@ -378,6 +382,80 @@ const puzzles = {
     watch.disconnect();
     puzzles.begin();
   }, { threshold: 0.5 }).observe($('#puzzle-board'));
+}
+
+/* ---- Insights and openings, with a real player's numbers ---- */
+const percent = ([w, d, l]) => Math.round((100 * w) / (w + d + l));
+/** Won, drawn and lost as one bar; a number only where it fits. */
+const bar = (wdl) => {
+  const all = wdl[0] + wdl[1] + wdl[2];
+  const words = ['won', 'drawn', 'lost'];
+  return `<span class="wdl" role="img" aria-label="${wdl.map((n, i) => `${n} ${words[i]}`).join(', ')}">${wdl
+    .map((n, i) => (n ? `<i class="is-${words[i]}" style="flex-grow:${n}">${n / all > 0.09 ? n : ''}</i>` : ''))
+    .join('')}</span>`;
+};
+{
+  $('#results').innerHTML = `<h2>Results</h2><p class="figure"><b>${percent(stats.all)}%</b> won, of ${stats.games} games</p>
+    <p>As White</p>${bar(stats.white)}<p>As Black</p>${bar(stats.black)}`;
+  $('#top-openings').innerHTML = `<h2>Openings</h2><div class="table">${stats.openings
+    .map((o) => `<span>${o.name}</span>${bar(o.wdl)}<b>${percent(o.wdl)}%</b>`).join('')}</div>
+    <p class="key"><i class="is-won"></i>Won<i class="is-drawn"></i>Drawn<i class="is-lost"></i>Lost</p>`;
+  $('#phases').innerHTML = `<h2>Accuracy by phase</h2>${stats.phases
+    .map(([name, n]) => `<p>${name}<b>${n}%</b></p><span class="meter"><i style="width:${n}%"></i></span>`).join('')}`;
+
+  // 80 to 100 percent, oldest game first
+  const { average, trend } = stats.accuracy;
+  const x = (i) => (100 * i) / (trend.length - 1);
+  const y = (v) => 5 * (100 - v);
+  const el = $('#trend');
+  el.innerHTML = `${[100, 90, 80].map((v) => `<span style="top:${y(v)}%">${v}%</span>`).join('')}
+    <div class="plot" role="img" aria-label="Accuracy over the last 20 games, between ${Math.min(...trend)}% and ${Math.max(...trend)}%">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${trend.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/></svg><i></i></div>`;
+  const plot = $('.plot', el), dot = $('i', plot), value = $('#trend-value');
+  const point = (i, text) => {
+    dot.style.left = `${x(i)}%`;
+    dot.style.top = `${y(trend[i])}%`;
+    value.textContent = `${text.toFixed(1)}%`;
+  };
+  const rest = () => point(trend.length - 1, average);
+  plot.addEventListener('pointermove', (e) => {
+    const r = plot.getBoundingClientRect();
+    const i = Math.max(0, Math.min(trend.length - 1, Math.round(((e.clientX - r.left) / r.width) * (trend.length - 1))));
+    point(i, trend[i]);
+  });
+  plot.addEventListener('pointerleave', rest);
+  rest();
+}
+{
+  const openings = new Board($('#openings-board'));
+  let line = [];
+  const at = (l) => stats.tree[l.join(' ')];
+  const show = (next) => {
+    line = next;
+    const last = line.length && at(line.slice(0, -1)).moves.find((m) => m.san === line[line.length - 1]);
+    const { name, moves } = at(line) ?? { name: at(line.slice(0, -1)).name, moves: [] };
+    openings.show(last || { board: data.start });
+    $('#line-name').textContent = name || (line.length ? 'Opening moves' : 'Starting position');
+    $('#line-moves').textContent = line.length
+      ? line.map((san, i) => (i % 2 ? san : `${i / 2 + 1}. ${san}`)).join(' ')
+      : 'Pick a move to see how it went.';
+    $('#replies').innerHTML = moves.length
+      ? moves.map((m) => `<button type="button" data-san="${m.san}"><b>${m.san}</b>${bar(m.wdl)}<span>${percent(m.wdl)}%</span></button>`).join('')
+      : '<p>Fewer than five games went further.</p>';
+    $('#line-back').disabled = $('#line-start').disabled = !line.length;
+    const legal = {};
+    for (const m of moves) (legal[m.from] ??= []).push(m.to);
+    openings.ask(moves.length ? legal : null, (from, to) => show([...line, moves.find((m) => m.from === from && m.to === to).san]));
+  };
+  $('#replies').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    show([...line, b.dataset.san]);
+    $('#replies button')?.focus({ preventScroll: true });
+  });
+  $('#line-back').addEventListener('click', () => show(line.slice(0, -1)));
+  $('#line-start').addEventListener('click', () => show([]));
+  show([]);
 }
 
 /* ---- Install guide ---- */
@@ -415,8 +493,8 @@ const puzzles = {
   const warn = $('#install-warn');
   warn.hidden = supported && !phone;
   warn.textContent = phone
-    ? 'You’re on a phone or tablet. OpenReview only works on a computer, so open this page there to install it.'
-    : 'You’ll need Chrome, Edge, Brave or Opera. OpenReview doesn’t work in this browser.';
+    ? 'You’re on a phone or tablet. Freemium only works on a computer, so open this page there to install it.'
+    : 'You’ll need Chrome, Edge, Brave or Opera. Freemium doesn’t work in this browser.';
 
   $('#dots').innerHTML = steps.map((_, i) => `<button type="button" aria-label="Step ${i + 1}"></button>`).join('');
   const dots = $$('#dots button');
