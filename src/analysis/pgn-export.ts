@@ -28,7 +28,7 @@ function escapeHeader(val: string): string {
 export function exportAnnotatedPgn(report: GameReviewReport): string {
   const { game, opening, moves } = report;
   const headers: Array<[string, string]> = [
-    ['Event', game.timeClass ? `Chess.com ${game.timeClass}` : 'OpenReview Game Review'],
+    ['Event', game.timeClass ? `Chess.com ${game.timeClass}` : 'Freemium Game Review'],
     ['Site', game.url ?? 'https://www.chess.com'],
     ['Date', game.date ?? '????.??.??'],
     ['White', game.white.username || 'White'],
@@ -42,7 +42,7 @@ export function exportAnnotatedPgn(report: GameReviewReport): string {
   if (opening?.name) headers.push(['Opening', opening.name]);
   headers.push([
     'Annotator',
-    `OpenReview (${report.engineLabel ?? 'Stockfish 19'}, depth ${report.depth})`,
+    `Freemium (${report.engineLabel ?? 'Stockfish 19'}, depth ${report.depth})`,
   ]);
 
   const headerText = headers.map(([k, v]) => `[${k} "${escapeHeader(v)}"]`).join('\n');

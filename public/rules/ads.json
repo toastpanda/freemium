@@ -1,0 +1,83 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "initiatorDomains": [
+        "chess.com"
+      ],
+      "requestDomains": [
+        "1rx.io",
+        "33across.com",
+        "3lift.com",
+        "ad-delivery.net",
+        "adform.net",
+        "aditude.cloud",
+        "aditude.io",
+        "adnxs.com",
+        "adsafeprotected.com",
+        "adsrvr.org",
+        "agkn.com",
+        "amazon-adsystem.com",
+        "amspbs.com",
+        "bidswitch.net",
+        "btloader.com",
+        "casalemedia.com",
+        "confiant-integrations.net",
+        "cootlogix.com",
+        "criteo.com",
+        "criteo.net",
+        "crwdcntrl.net",
+        "demdex.net",
+        "dn0qt3r0xannq.cloudfront.net",
+        "dns-finder.com",
+        "doubleclick.net",
+        "doubleverify.com",
+        "googleadservices.com",
+        "googlesyndication.com",
+        "googletagservices.com",
+        "gumgum.com",
+        "id5-sync.com",
+        "indexww.com",
+        "liadm.com",
+        "lijit.com",
+        "media.net",
+        "minutemedia-prebid.com",
+        "moatads.com",
+        "openx.net",
+        "outbrain.com",
+        "pubmatic.com",
+        "quantcount.com",
+        "quantserve.com",
+        "rlcdn.com",
+        "rubiconproject.com",
+        "scorecardresearch.com",
+        "sharethrough.com",
+        "smartadserver.com",
+        "sonobi.com",
+        "taboola.com",
+        "teads.tv",
+        "tealiumiq.com",
+        "unrulymedia.com",
+        "vidazoo.com",
+        "yieldmo.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "sub_frame",
+        "xmlhttprequest",
+        "image",
+        "media",
+        "ping",
+        "stylesheet",
+        "font",
+        "websocket",
+        "object",
+        "other"
+      ]
+    }
+  }
+]

@@ -175,7 +175,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </select>
           {!STOCKFISH_HAS_FULL && (
             <div className="or-field-help">
-              This build includes Stockfish Lite. For stronger analysis, install the Full download of OpenReview or turn on a remote engine below.
+              This build includes Stockfish Lite. For stronger analysis, install the Full download of Freemium or turn on a remote engine below.
             </div>
           )}
         </div>
@@ -376,7 +376,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }
           >
             <option value="auto">Chess.com pieces (your own set)</option>
-            <option value="bundled">OpenReview pieces (built in)</option>
+            <option value="bundled">Freemium pieces (built in)</option>
           </select>
         </div>
 
@@ -430,11 +430,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           />
         </label>
         <label className="or-toggle-row">
-          <span>Auto-open OpenReview on finished games</span>
+          <span>Open the review when a game ends</span>
           <input
             type="checkbox"
             checked={draft.autoOpenReview}
             onChange={(e) => setDraft((d) => ({ ...d, autoOpenReview: e.target.checked }))}
+          />
+        </label>
+        <label className="or-toggle-row">
+          <span>Block Chess.com’s ads and upgrade popups</span>
+          <input
+            type="checkbox"
+            checked={draft.hideUpsells}
+            onChange={(e) => setDraft((d) => ({ ...d, hideUpsells: e.target.checked }))}
           />
         </label>
 

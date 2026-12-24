@@ -152,7 +152,7 @@ export const Playground: React.FC = () => {
   return (
     <div className="or-root or-playground">
       <nav className="or-rail" aria-label="Playground">
-        <div className="or-rail-logo" title="OpenReview playground">
+        <div className="or-rail-logo" title="Freemium playground">
           <Icon name="review" size={26} />
         </div>
         <button

@@ -13,16 +13,16 @@ if (storeBuild) {
   console.log('Store build: excluding playground.html');
 }
 
-console.log('Building OpenReview extension pages & service worker...');
+console.log('Building Freemium extension pages & service worker...');
 await build({
   configFile: path.join(rootDir, 'vite.config.ts'),
   mode: 'production',
 });
 
-console.log('Building OpenReview content script (IIFE)...');
+console.log('Building Freemium content script (IIFE)...');
 await build({
   configFile: path.join(rootDir, 'vite.content.config.ts'),
   mode: 'production',
 });
 
-console.log('OpenReview build complete -> dist/');
+console.log('Freemium build complete -> dist/');

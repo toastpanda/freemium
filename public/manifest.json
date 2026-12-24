@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "OpenReview for Chess.com",
-  "short_name": "OpenReview",
-  "version": "0.4.2",
-  "description": "Free, unlimited local Stockfish Game Review and puzzles right inside Chess.com.",
-  "permissions": ["storage", "offscreen", "activeTab"],
+  "name": "Freemium for Chess.com",
+  "short_name": "Freemium",
+  "version": "0.5.0",
+  "description": "Free Game Review, puzzles, insights and openings right inside Chess.com, with no ads or upgrade popups.",
+  "permissions": ["storage", "offscreen", "activeTab", "declarativeNetRequest"],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "ads", "enabled": true, "path": "rules/ads.json" }]
+  },
   "host_permissions": [
     "https://www.chess.com/*",
     "https://lichess.org/*",
@@ -21,7 +24,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "OpenReview for Chess.com",
+    "default_title": "Freemium for Chess.com",
     "default_icon": {
       "16": "icons/icon-16.png",
       "48": "icons/icon-48.png",

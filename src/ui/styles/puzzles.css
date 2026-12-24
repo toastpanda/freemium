@@ -262,6 +262,10 @@
   background: #35602f;
 }
 
+.or-pz-hub .or-speech-bubble {
+  align-content: center;
+}
+
 .or-pz-hub > .or-coach-row {
   position: absolute;
   inset: 16px 24px auto;
@@ -272,9 +276,6 @@
   position: absolute;
   inset: 0;
   overflow-y: auto;
-  background:
-    linear-gradient(45deg, rgba(255, 255, 255, 0.035) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.035) 75%) 0 0 / 72px 42px,
-    #35602f;
   scrollbar-width: none;
 }
 
@@ -285,9 +286,41 @@
 .or-pz-path svg {
   display: block;
   width: 100%;
-  max-width: 420px;
-  margin: 0 auto;
   font-family: var(--or-font-heading);
+  user-select: none;
+}
+
+.or-pz-here {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: or-pz-here 2.4s ease-out infinite;
+}
+
+@keyframes or-pz-here {
+  from {
+    opacity: 0.9;
+    transform: scale(0.82);
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+.or-pz-play {
+  cursor: pointer;
+}
+
+/* The green squares are laid as your piece hops along them. */
+.or-pz-road-in {
+  animation: or-pz-road-in 700ms ease-in-out 350ms both;
+}
+
+@keyframes or-pz-road-in {
+  from {
+    transform: translateY(var(--dy));
+  }
 }
 
 .or-pz-level {
@@ -902,6 +935,8 @@ button.or-pz-tick:hover {
   .or-pz-flame,
   .or-pz-level-track > div,
   .or-pz-hop,
+  .or-pz-here,
+  .or-pz-road-in,
   .or-pz-tick-in,
   .or-pz-rush-score.is-bump,
   .or-pz-tick {

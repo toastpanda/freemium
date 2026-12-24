@@ -5,7 +5,7 @@ import fs from 'node:fs';
 
 const version = process.argv[2] ?? JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const page = 'site/index.html';
-const zip = { small: `openreview-chess-com-v${version}.zip`, full: `openreview-chess-com-v${version}-full.zip` };
+const zip = { small: `freemium-chess-com-v${version}.zip`, full: `freemium-chess-com-v${version}-full.zip` };
 let html = fs.readFileSync(page, 'utf8');
 for (const [kind, name] of Object.entries(zip)) {
   const file = `release/${name}`;
@@ -18,4 +18,4 @@ for (const [kind, name] of Object.entries(zip)) {
 html = html.replace(/(data-version>)[^<]+/g, `$1${version}`);
 fs.writeFileSync(page, html);
 console.log(`The site now links to ${version}. Publish both zips as GitHub release v${version} before pushing the site:`);
-console.log(`gh release create v${version} release/${zip.small} release/${zip.full} --repo toastpanda/openreview-chess-com --title "OpenReview ${version}"`);
+console.log(`gh release create v${version} release/${zip.small} release/${zip.full} --repo toastpanda/openreview-chess-com --title "Freemium ${version}"`);

@@ -1,4 +1,4 @@
-// Writes site/data.js: the Opera Game exactly as OpenReview reviewed it, and three puzzles from its own set.
+// Writes site/data.js: the Opera Game exactly as Freemium reviewed it, and three puzzles from its own set.
 // Usage: node scripts/build-site-data.mjs <report.json>   (a cached review exported from the extension)
 import fs from 'node:fs';
 import { Chess } from 'chess.js';

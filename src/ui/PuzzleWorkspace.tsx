@@ -9,7 +9,7 @@ import {
   saveProgress,
   type PuzzleProgress,
 } from '@/puzzles/progress';
-import { levelFor } from '@/puzzles/levels';
+import { levelFor, levelsToPromotion, rankFor } from '@/puzzles/levels';
 import type { Puzzle } from '@/puzzles/puzzle';
 import { ratingChange } from '@/puzzles/rating';
 import { localDay, RUSH_MODES, RUSH_STRIKES, rushRating, type RushMode } from '@/puzzles/rush';
@@ -27,7 +27,7 @@ import type {
 import { loadSettings, saveSettings, watchSettings } from '@/storage/settings';
 import { VerdictIcon } from '@/ui/assets/badges';
 import { CoachAvatar, CoachContext, type CoachExpression } from '@/ui/assets/coach-avatar';
-import { NEO_PIECE_BASE, PieceSetContext } from '@/ui/assets/pieces';
+import { NEO_PIECE_BASE, PIECE_NAMES, PieceSetContext } from '@/ui/assets/pieces';
 import {
   detectSoundBase,
   pickSoundForSan,
@@ -99,6 +99,13 @@ const LEVELS = [
 const INTRO_MS = 550;
 const REPLY_MS = 420;
 const SOLUTION_STEP_MS = 1000;
+
+/** What the road leads to next. */
+function promotionText(level: number): string {
+  const left = levelsToPromotion(level);
+  if (!left) return 'You made it all the way to king. Ready for more?';
+  return `${left} ${left === 1 ? 'level' : 'levels'} until you’re promoted to ${PIECE_NAMES[rankFor(level + left)]}.`;
+}
 
 const TITLES: Record<Screen, { title: string; icon: FeatureIconName }> = {
   menu: { title: 'Puzzles', icon: 'puzzle-piece' },
@@ -809,7 +816,7 @@ export const PuzzleWorkspace: React.FC<PuzzleWorkspaceProps> = ({
     if (screen === 'menu') {
       return progress && !progress.started
         ? { title: 'Welcome!', text: 'Pick your level to start. Your rating adjusts as you solve.', mood: 'happy' }
-        : { text: 'Ready for some puzzles? They’re free, and they don’t run out.', mood: 'neutral' };
+        : { text: promotionText(levelFor(progress?.points ?? 0).level), mood: 'neutral' };
     }
     if (screen === 'rushSetup') {
       return { text: 'Solve as many as you can. They get harder as you go, and three misses end the rush.', mood: 'neutral' };
@@ -927,7 +934,13 @@ export const PuzzleWorkspace: React.FC<PuzzleWorkspaceProps> = ({
           ])}
           <div className="or-pz-hub">
             {barPoints === points && (
-              <PuzzlePath level={level} from={shownLevel.current ?? undefined} onShown={markPathShown} />
+              <PuzzlePath
+                level={level}
+                progress={into / cost}
+                from={shownLevel.current ?? undefined}
+                onShown={markPathShown}
+                onPlay={startRated}
+              />
             )}
             {bubble}
           </div>
@@ -1337,7 +1350,7 @@ export const PuzzleWorkspace: React.FC<PuzzleWorkspaceProps> = ({
               <FeatureIcon name={header.icon} size={40} />
               <h1>{header.title}</h1>
               {/* Chess.com's own puzzles look much the same: say which these are. */}
-              <span className="or-pz-free" title="OpenReview's free puzzles, not Chess.com's">
+              <span className="or-pz-free" title="Freemium's free puzzles, not Chess.com's">
                 Free
               </span>
             </header>

@@ -94,7 +94,7 @@ describe('exportAnnotatedPgn', () => {
     expect(pgn).toContain('[White "Alice"]');
     expect(pgn).toContain('[Black "Bob"]');
     expect(pgn).toContain('[ECO "C50"]');
-    expect(pgn).toContain('[Annotator "OpenReview (Stockfish 19 Full NNUE, depth 16)"]');
+    expect(pgn).toContain('[Annotator "Freemium (Stockfish 19 Full NNUE, depth 16)"]');
     expect(pgn).toContain('1. e4 $3 { [%eval 0.25] [%clk 0:05:00.0] }');
     expect(pgn).toContain('f6 $4 { [%eval #2] [%clk 0:04:58.2] Best was e5 }');
     expect(pgn.trim().endsWith('1-0')).toBe(true);

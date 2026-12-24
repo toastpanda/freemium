@@ -1,6 +1,6 @@
 // Packages the store build for sharing: `npm run package`.
-// Produces release/openreview-chess-com-v<version>/ (an unpacked folder for "Load unpacked")
-// and release/openreview-chess-com-v<version>.zip (the same files, for sharing or Web Store upload).
+// Produces release/freemium-chess-com-v<version>/ (an unpacked folder for "Load unpacked")
+// and release/freemium-chess-com-v<version>.zip (the same files, for sharing or Web Store upload).
 // Run after `npm run build:store`; the npm script does both.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,7 @@ if (fs.existsSync(path.join(dist, 'playground.html'))) {
 }
 
 const isFullBuild = process.argv.includes('--full');
-const name = `openreview-chess-com-v${manifest.version}${isFullBuild ? '-full' : ''}`;
+const name = `freemium-chess-com-v${manifest.version}${isFullBuild ? '-full' : ''}`;
 const releaseDir = path.join(root, 'release');
 const outDir = path.join(releaseDir, name);
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -31,7 +31,7 @@ copy('node_modules/chess.js/LICENSE', 'chess.js-LICENSE.txt');
 copy('node_modules/react/LICENSE', 'React-LICENSE.txt');
 fs.writeFileSync(
   path.join(licenses, 'NOTICE.txt'),
-  `OpenReview for Chess.com ${manifest.version}
+  `Freemium for Chess.com ${manifest.version}
 
 Bundled third-party software and assets:
 - Stockfish 19 (${isFullBuild ? 'Full NNUE + Lite fallback' : 'lite'}, WebAssembly build from the "stockfish" npm package), GPL-3.0.
@@ -42,7 +42,7 @@ Bundled third-party software and assets:
 - Fallback chess pieces derived from the "cburnett" set by Colin M.L. Burnett,
   CC BY-SA 3.0 / GPLv2+ (https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces).
 - Puzzles: a selection from the Lichess puzzle database, CC0 (https://database.lichess.org/#puzzles).
-- Coach mascot sprites: original artwork made for OpenReview.
+- Coach mascot sprites: original artwork made for Freemium.
 
 No Chess.com assets are bundled. At runtime the extension loads the page's own board and
 pieces (or the standard Chess.com pieces) and Chess.com's own sounds from their servers.
@@ -51,15 +51,16 @@ pieces (or the standard Chess.com pieces) and Chess.com's own sounds from their 
 
 fs.writeFileSync(
   path.join(outDir, 'INSTALL.txt'),
-  `Installing OpenReview for Chess.com (Chrome, Brave, Edge, Opera and other Chromium browsers)
+  `Installing Freemium for Chess.com (Chrome, Brave, Edge, Opera and other Chromium browsers)
 
-1. Unzip this file somewhere permanent, e.g. Documents\\OpenReview. Don't delete the folder
+1. Unzip this file somewhere permanent, e.g. Documents\\Freemium. Don't delete the folder
    afterwards: the browser loads the extension from it.
 2. Open the extensions page: chrome://extensions (Brave: brave://extensions, Edge: edge://extensions).
 3. Turn on "Developer mode" (top right).
 4. Click "Load unpacked" and choose the unzipped folder (the one containing manifest.json).
 5. Open a finished game on chess.com and click "Free Review" under the Game Review button.
 6. For puzzles, open chess.com/puzzles and click the blue "Free Puzzles" button.
+7. Insights and Openings are in Chess.com's menu on the left.
 
 To update: replace the folder's contents with the new version, then click the reload arrow
 on the extension's card, and refresh chess.com. The card should now say ${manifest.version}.

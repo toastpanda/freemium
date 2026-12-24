@@ -2,10 +2,13 @@ import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { ExtensionEngineClient } from '@/engine/engine-client';
 import type { ExtractedGame, LiveBoardTheme, ResolvedBoardThemeId } from '@/shared/types';
+import { areUpsellsHidden } from './upsells';
 import { PuzzleSource } from '@/puzzles/source';
 import { PuzzleWorkspace, type PuzzleEntry } from '@/ui/PuzzleWorkspace';
 import { ReviewWorkspace } from '@/ui/ReviewWorkspace';
+import { StatsWorkspace, type StatsPage } from '@/ui/StatsWorkspace';
 import puzzlesCss from '@/ui/styles/puzzles.css?inline';
+import statsCss from '@/ui/styles/stats.css?inline';
 import tokensCss from '@/ui/styles/tokens.css?inline';
 import reviewCss from '@/ui/styles/review.css?inline';
 
@@ -131,6 +134,49 @@ export function mountPuzzlesInPlace(
   );
 }
 
+/** Opens Insights or Openings over the whole page, beside Chess.com's menu. */
+export function mountStatsPage(
+  page: StatsPage,
+  detectedTheme: ResolvedBoardThemeId,
+  liveTheme: LiveBoardTheme = {},
+  signedInAs?: string,
+): void {
+  unmountOpenReview();
+  const host = document.createElement('div');
+  host.id = HOST_ID;
+  host.style.cssText = `position:fixed;inset:0;z-index:60;box-sizing:border-box;background:${liveTheme.bgColor ?? '#302e2b'};--or-ws-height:100%;`;
+  const place = () => {
+    const nav = document.querySelector('.board-layout-nav, #sidebar-main-menu')?.getBoundingClientRect();
+    // A menu down the left side on wide windows; on narrow ones, a bar along the top.
+    const beside = nav && nav.width > 0 && nav.height > window.innerHeight / 2 && nav.right < window.innerWidth / 2;
+    const above = nav && !beside && nav.height > 0 && nav.top <= 0 && nav.bottom < 100;
+    host.style.left = `${beside ? Math.round(nav.right) : 0}px`;
+    host.style.top = `${above ? Math.round(nav.bottom) : 0}px`;
+  };
+  place();
+  window.addEventListener('resize', place);
+  const recheck = window.setInterval(place, 1500);
+  // The page underneath must not scroll along
+  const { overflow } = document.documentElement.style;
+  document.documentElement.style.overflow = 'hidden';
+  layoutCleanup = () => {
+    window.removeEventListener('resize', place);
+    window.clearInterval(recheck);
+    document.documentElement.style.overflow = overflow;
+  };
+  renderInto(host, (client) =>
+    React.createElement(StatsWorkspace, {
+      page,
+      engineClient: client,
+      detectedBoardTheme: detectedTheme,
+      liveTheme,
+      signedInAs,
+      onOpen: (next) => mountStatsPage(next, detectedTheme, liveTheme, signedInAs),
+      onClose: () => unmountOpenReview(),
+    }),
+  );
+}
+
 /**
  * Mounts a Shadow-DOM-isolated workspace directly inside Chess.com's layout alongside its left
  * navigation rail — no redirect, URL untouched, 1-click restore.
@@ -163,7 +209,7 @@ function mountInPlace(render: (client: ExtensionEngineClient) => React.ReactElem
     hideChessComCells();
   }, 170);
 
-  // Also close Chess.com's blocking game-over modal if open so user sees OpenReview immediately
+  // Also close Chess.com's blocking game-over modal if open so user sees Freemium immediately
   const modalBackdrop = document.querySelector<HTMLElement>('.board-modal-container-container');
   if (modalBackdrop) hide(modalBackdrop, 'display', 'none');
 
@@ -232,6 +278,10 @@ function mountInPlace(render: (client: ExtensionEngineClient) => React.ReactElem
         empty && adEmptySince !== null && (now - adEmptySince >= 3000 || adEmptySince > 8000);
       let shift = 0;
       let narrow: number | null = null;
+      // With the ads hidden the column is gone, and its room is free.
+      if (adColumn && adBox?.width === 0 && areUpsellsHidden(document)) {
+        right = Math.max(right, document.documentElement.clientWidth - 16);
+      }
       if (adColumn && ad && useAdColumn) {
         right = Math.min(window.innerWidth, ad.right);
       } else if (adColumn && ad && ad.width > 0 && ad.left >= right - 1) {
@@ -297,12 +347,16 @@ function mountInPlace(render: (client: ExtensionEngineClient) => React.ReactElem
     // Unknown layout: fall back to a full-window overlay.
     host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#312e2b;--or-ws-pad:16px;';
   }
+  renderInto(host, render);
+}
+
+function renderInto(host: HTMLElement, render: (client: ExtensionEngineClient) => React.ReactElement): void {
   document.body.appendChild(host);
 
   const shadow = host.attachShadow({ mode: 'open' });
 
   const styleEl = document.createElement('style');
-  styleEl.textContent = `${tokensCss}\n${reviewCss}\n${puzzlesCss}`;
+  styleEl.textContent = `${tokensCss}\n${reviewCss}\n${puzzlesCss}\n${statsCss}`;
   shadow.appendChild(styleEl);
 
   const appMount = document.createElement('div');

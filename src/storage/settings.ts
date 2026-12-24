@@ -14,7 +14,7 @@ function pageStorage(): Storage {
 }
 
 /** After the extension is reloaded or updated, pages opened before that are cut off from it. */
-const STALE = 'Not saved: OpenReview was updated. Refresh this page, then try again.';
+const STALE = 'Not saved: Freemium was updated. Refresh this page, then try again.';
 
 /** Settings of the AI coach, which was removed in rev 4. The key must not stay behind. */
 const REMOVED = ['openRouterEnabled', 'openRouterApiKey', 'openRouterModel'];

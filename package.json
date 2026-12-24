@@ -1,9 +1,8 @@
 {
-  "name": "openreview-chess-com",
-  "version": "0.4.2",
+  "name": "freemium-chess-com",
+  "version": "0.5.0",
   "private": true,
-  "license": "GPL-3.0-or-later",
-  "description": "Free, unlimited, local Stockfish Game Review and puzzles right inside Chess.com.",
+  "description": "Free Game Review, puzzles, insights and openings right inside Chess.com, with no upgrade popups.",
   "type": "module",
   "scripts": {
     "site:downloads": "node scripts/update-site-downloads.mjs",

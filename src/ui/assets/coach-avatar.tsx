@@ -19,7 +19,7 @@ export interface CoachAvatarProps {
 const INK = '#2a2826';
 
 /**
- * Coaches. "knight" is OpenReview's own animated mascot (bundled). The others are Chess.com's
+ * Coaches. "knight" is Freemium's own animated mascot (bundled). The others are Chess.com's
  * Game Review coaches, loaded at runtime from Chess.com's coach CDN while you're on Chess.com
  * (never bundled); they're still images.
  */
@@ -49,7 +49,7 @@ export function chessComCoachUrl(id: string): string {
   return `https://assets-coaches.chess.com/image/coach${id}.png`;
 }
 
-/** The selected coach id ("knight" = OpenReview's animated mascot). */
+/** The selected coach id ("knight" = Freemium's animated mascot). */
 export const CoachContext = createContext<string>('knight');
 
 /** Maps a move classification to the coach's matching expression sprite. */
@@ -153,7 +153,7 @@ const FallbackCoachSvg: React.FC<{ size: number }> = ({ size }) => {
 };
 
 /**
- * OpenReview's coach: an original illustrated ivory knight mascot with a red lanyard and whistle.
+ * Freemium's coach: an original illustrated ivory knight mascot with a red lanyard and whistle.
  * Falls back cleanly to the inline vector SVG if an image fails to load.
  */
 export const CoachAvatar: React.FC<CoachAvatarProps> = ({

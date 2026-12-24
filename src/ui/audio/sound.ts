@@ -1,5 +1,5 @@
 /**
- * OpenReview sounds: Chess.com's own files (see "Chess.com's own sounds" below), with this synthesized set as fallback.
+ * Freemium sounds: Chess.com's own files (see "Chess.com's own sounds" below), with this synthesized set as fallback.
  *
  * Signal chain:  voice → per-voice gain → master gain (user volume) → tanh soft-clipper → destination
  * (A stateless waveshaper instead of a DynamicsCompressor: the compressor starts unsettled, which made
@@ -421,7 +421,7 @@ function playScrubTick(ctx: Ctx, t: number): void {
 }
 
 /**
- * Plays one OpenReview sound. `enabled=false` is a no-op so call sites can pass the
+ * Plays one Freemium sound. `enabled=false` is a no-op so call sites can pass the
  * user's mute setting directly.
  */
 export function playChessSound(sound: ChessSoundType, enabled = true, delaySec = 0): void {

@@ -1,4 +1,6 @@
 import React from 'react';
+import { rankFor } from '@/puzzles/levels';
+import { ChessPiece, PIECE_NAMES } from '@/ui/assets/pieces';
 import { FeatureIcon } from './FeatureIcon';
 
 export interface Celebration {
@@ -11,6 +13,9 @@ export const CELEBRATION_MS = 2100;
 
 /** Which streaks are worth stopping for. */
 export const isStreakMilestone = (n: number) => n === 5 || (n >= 10 && n % 10 === 0);
+
+/** Reaching a level that turns your piece into the next one. */
+const isPromotion = (level: number) => rankFor(level) !== rankFor(level - 1);
 
 const COLOURS = ['#81b64c', '#f7c631', '#26c2a3', '#5c8bb0', '#fa7b2d', '#ffffff'];
 // Fixed spread, so every render of one celebration agrees.
@@ -27,7 +32,7 @@ const CONFETTI = Array.from({ length: 30 }, (_, i) => {
 });
 
 const TEXT: Record<Celebration['kind'], (n: number) => [string, string]> = {
-  level: (n) => [`Level ${n}`, 'Level up!'],
+  level: (n) => (isPromotion(n) ? [`You’re a ${PIECE_NAMES[rankFor(n)]}!`, `Level ${n}`] : [`Level ${n}`, 'Level up!']),
   streak: (n) => [`${n} in a row`, 'Streak!'],
   record: (n) => [String(n), 'New top score!'],
 };
@@ -41,7 +46,9 @@ export const BoardCelebration: React.FC<{ celebration: Celebration }> = ({ celeb
         <i key={i} style={style} />
       ))}
       <div className="or-pz-party-icon">
-        {celebration.kind === 'level' ? (
+        {celebration.kind === 'level' && isPromotion(celebration.value) ? (
+          <ChessPiece color="w" type={rankFor(celebration.value)} />
+        ) : celebration.kind === 'level' ? (
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <path d="M50 4l41 23v46L50 96 9 73V27z" fill="#4d8a2f" />
             <path d="M50 4l41 23v40L50 90 9 67V27z" fill="#81b64c" />

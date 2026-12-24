@@ -32,12 +32,15 @@ interface ChessComCallbackResponse {
   };
 }
 
-function detectLoggedInUsername(doc: Document): string | undefined {
+export function detectLoggedInUsername(doc: Document): string | undefined {
   const userEl = doc.querySelector(
     '.home-username-link, [data-user-activity-key="profile"], .nav-user-popover .user-tagline-username',
   );
   const text = userEl?.textContent?.trim();
-  return text || undefined;
+  if (text) return text;
+  // The menu's own profile link; other players' links are only ever outside the menu.
+  const profile = doc.querySelector('#sidebar-main-menu a[href*="/member/"], .board-layout-nav a[href*="/member/"]');
+  return profile?.getAttribute('href')?.match(/\/member\/([\w-]+)/)?.[1];
 }
 
 /**

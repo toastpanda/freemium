@@ -9,7 +9,7 @@ import type { PieceColor } from '@/shared/types';
  *    board, never bundled) through `PieceSetContext`, so pieces are exactly the set they play with.
  * 2. When that can't be read (e.g. in the playground), Chess.com's standard Neo set is loaded from
  *    its own image server at runtime. It isn't bundled either.
- * 3. Offline, or if an image fails to load, OpenReview draws its bundled set:
+ * 3. Offline, or if an image fails to load, Freemium draws its bundled set:
  *    silhouettes from Colin M.L. Burnett's open chess set (CC BY-SA 3.0 / GPLv2+, see README credits)
  *    restyled with Neo-like soft vertical shading, warm off-white / charcoal fills and a rounded
  *    outline weight that reads well from 13 px (captured pieces) up to 120 px squares.

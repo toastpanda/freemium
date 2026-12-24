@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpenReview: free Game Review and Puzzles for Chess.com</title>
-  <meta name="description" content="A free, open source browser extension that adds Game Review and puzzles to Chess.com, with no daily limit.">
+  <title>Freemium for Chess.com: go premium, pay nothing</title>
+  <meta name="description" content="A free, open source browser extension that adds unlimited Game Review, puzzles, insights and openings to Chess.com, and removes the ads.">
   <meta name="theme-color" content="#ffffff">
-  <meta property="og:title" content="OpenReview: free Game Review and Puzzles for Chess.com">
-  <meta property="og:description" content="A free, open source browser extension with no daily limit.">
+  <meta property="og:title" content="Freemium for Chess.com: go premium, pay nothing">
+  <meta property="og:description" content="Unlimited Game Review, puzzles, insights and openings, with no ads. Free and open source.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://toastpanda.github.io/openreview-chess-com/img/share.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -22,7 +22,7 @@
   <a class="skip" href="#main">Skip to the page</a>
 
   <header class="top">
-    <a class="brand" href="#main"><img src="img/coach-neutral.webp" alt="" width="36" height="36">OpenReview</a>
+    <a class="brand" href="#main"><img src="img/coach-neutral.webp" alt="" width="36" height="36">Freemium</a>
     <nav aria-label="Page">
       <a href="#questions">Questions</a>
       <a href="https://github.com/toastpanda/openreview-chess-com">Source code</a>
@@ -31,16 +31,18 @@
 
   <main id="main">
     <section class="hero">
-      <h1>Free Game Review and&nbsp;Puzzles for&nbsp;Chess.com</h1>
-      <p class="lead">Every game you play and nearly 100,000 puzzles, with no daily limit</p>
-      <a class="button is-big js-download" data-download="small" href="https://github.com/toastpanda/openreview-chess-com/releases/download/v0.4.2/openreview-chess-com-v0.4.2.zip">Download for free</a>
+      <h1>Go premium. <br>Pay nothing.</h1>
+      <p class="lead">Unlimited Game Review, puzzles, insights and openings on Chess.com, with no&nbsp;ads</p>
+      <a class="button is-big js-download" data-download="small" href="https://github.com/toastpanda/openreview-chess-com/releases/download/v0.5.0/freemium-chess-com-v0.5.0.zip">Download for free</a>
       <button class="link js-install" type="button">How to install</button>
     </section>
 
     <section class="window" id="demo" aria-label="Try it">
       <div class="tabs">
-        <button type="button" id="tab-review" aria-pressed="true">Game Review</button>
+        <button type="button" id="tab-review" aria-pressed="true"><span>Game </span>Review</button>
         <button type="button" id="tab-puzzles" aria-pressed="false">Puzzles</button>
+        <button type="button" id="tab-insights" aria-pressed="false">Insights</button>
+        <button type="button" id="tab-openings" aria-pressed="false">Openings</button>
       </div>
       <div class="view" id="view-review">
         <div class="stage"><div class="evalbar" id="evalbar" aria-hidden="true"><i></i></div><div class="board" id="board"></div></div>
@@ -69,6 +71,27 @@
           </div>
         </div>
       </div>
+      <div class="view is-insights" id="view-insights" hidden>
+        <div class="card is-wide">
+          <h2>Accuracy<b id="trend-value"></b></h2>
+          <div class="trend" id="trend"></div>
+        </div>
+        <div class="card" id="results"></div>
+        <div class="card is-wide" id="top-openings"></div>
+        <div class="card" id="phases"></div>
+      </div>
+      <div class="view" id="view-openings" hidden>
+        <div class="stage"><div class="board" id="openings-board"></div></div>
+        <div class="side">
+          <div class="line" aria-live="polite"><strong id="line-name"></strong><p id="line-moves"></p></div>
+          <div class="replies" id="replies"></div>
+          <div class="row">
+            <button class="button is-quiet" type="button" id="line-start">Start</button>
+            <button class="button is-quiet" type="button" id="line-back">Back</button>
+          </div>
+        </div>
+      </div>
+      <p class="whose" id="whose" hidden>Shown with a grandmaster’s last 90 days. Yours come from your own games.</p>
     </section>
 
     <section class="questions wrap" id="questions">
@@ -77,23 +100,31 @@
         
         <details>
           <summary>Can I use it during a game?</summary>
-          <p>No. It stays switched off while you’re playing and only works once the game is over.</p>
+          <p>No. Reviews, insights and openings stay switched off while you’re playing and only work once the game is over.</p>
         </details>
         <details>
           <summary>Is it made by Chess.com?</summary>
-          <p>No. It’s an independent, open source project with its own engine, coach and puzzles. It doesn’t unlock anything on Chess.com, and their own buttons stay where they are. You can <a href="https://github.com/toastpanda/openreview-chess-com">read the code</a>.</p>
+          <p>No. It’s an independent, open source project with its own engine, coach and puzzles. It doesn’t unlock Chess.com’s paid features. It adds free ones next to them. You can <a href="https://github.com/toastpanda/openreview-chess-com">read the code</a>.</p>
+        </details>
+        <details>
+          <summary>What does it do about ads?</summary>
+          <p>It stops ads on Chess.com before they load, and hides the upgrade buttons and popups. One switch turns both back on. It doesn’t touch any other website.</p>
         </details>
         <details>
           <summary>Why do I install it by hand?</summary>
           <p>It isn’t in the Chrome Web Store. It takes about a minute, and <button class="link js-install" type="button">the guide</button> shows every click. It won’t update by itself, so come back here for new versions.</p>
         </details>
         <details>
+          <summary>How do I update from OpenReview?</summary>
+          <p>Freemium is OpenReview’s new name. Unzip the download, copy everything into the folder you already use, then press the reload arrow on the extensions page. Your puzzle level and settings stay.</p>
+        </details>
+        <details>
           <summary>What does it send over the internet?</summary>
-          <p>There’s no account and no tracking, and the engine runs on your computer. It looks up opening positions on Lichess, which you can switch off, and loads your pieces and sounds from Chess.com.</p>
+          <p>There’s no account and no tracking, and the engine runs on your computer. Insights and Openings read your finished games from Chess.com’s public list. It looks up opening positions on Lichess, which you can switch off, and loads your pieces and sounds from Chess.com.</p>
         </details>
         <details>
           <summary>Is there a stronger version?</summary>
-          <p>Yes, with the biggest Stockfish inside. The normal one is plenty for most games. <a class="js-download" data-download="full" href="https://github.com/toastpanda/openreview-chess-com/releases/download/v0.4.2/openreview-chess-com-v0.4.2-full.zip">Download the full version</a> (<span data-size="full">81 MB</span>).</p>
+          <p>Yes, with the biggest Stockfish inside. The normal one is plenty for most games. <a class="js-download" data-download="full" href="https://github.com/toastpanda/openreview-chess-com/releases/download/v0.5.0/freemium-chess-com-v0.5.0-full.zip">Download the full version</a> (<span data-size="full">81 MB</span>).</p>
         </details>
       </div>
     </section>
@@ -101,11 +132,11 @@
   </main>
 
   <footer class="wrap">
-    <p>OpenReview is independent and isn’t affiliated with or endorsed by Chess.com. Version <span data-version>0.4.2</span>, <span data-size="small">5 MB</span>.</p>
+    <p>Freemium is independent and isn’t affiliated with or endorsed by Chess.com. Version <span data-version>0.5.0</span>, <span data-size="small">5 MB</span>.</p>
     <p>Built on <a href="https://stockfishchess.org">Stockfish</a>. Puzzles from the <a href="https://database.lichess.org/#puzzles">Lichess database</a> (CC0). The pieces load from Chess.com and belong to them. If they can’t load, you’ll see a set based on <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Colin M.L. Burnett’s</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. The game shown is Morphy’s, Paris, 1858.</p>
   </footer>
 
-  <dialog id="install" aria-label="How to install OpenReview">
+  <dialog id="install" aria-label="How to install Freemium">
     <div class="install-top">
       <span id="step-count" aria-live="polite"></span>
       <button class="close" type="button" id="install-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -114,10 +145,10 @@
     <ol class="steps">
       <li>
         <h2>Unzip the download</h2>
-        <p data-os="win">In your Downloads folder, click the OpenReview zip, then <b>Extract all</b>.</p>
-        <p data-os="mac" hidden>In your Downloads folder, double-click the OpenReview zip.</p>
-        <p class="tip">Keep the new folder. OpenReview runs from it.</p>
-        <figure data-spots="2.2,30.1,82.0,11.2;161.8,3.1,36.3,12.4" data-os="win"><div class="shot"><img src="img/install-1-unzip.webp" width="644" height="322" alt="The OpenReview zip selected in File Explorer, with Extract all in the toolbar"></div></figure>
+        <p data-os="win">In your Downloads folder, click the Freemium zip, then <b>Extract all</b>.</p>
+        <p data-os="mac" hidden>In your Downloads folder, double-click the Freemium zip.</p>
+        <p class="tip">Keep the new folder. Freemium runs from it.</p>
+        <figure data-spots="2.2,30.1,82.0,11.2;161.8,3.1,36.3,12.4" data-os="win"><div class="shot"><img src="img/install-1-unzip.webp" width="644" height="322" alt="The Freemium zip selected in File Explorer, with Extract all in the toolbar"></div></figure>
       </li>
       <li>
         <h2>Turn on Developer mode</h2>
@@ -132,15 +163,15 @@
         <figure data-zoom="1.7" data-spots="4.2,14.4,31.8,10.8"><div class="shot"><img src="img/install-3-load.webp" width="1700" height="850" alt="Chrome’s Extensions page with Developer mode on and the Load unpacked button in the top left"></div></figure>
       </li>
       <li>
-        <h2>Pick the OpenReview folder</h2>
+        <h2>Pick the Freemium folder</h2>
         <p>Open it until you see these folders inside, then click <b id="pick-folder">Select Folder</b>.</p>
         <p class="tip">Pick the unzipped folder, not the zip.</p>
-        <figure data-spots="1.9,2.6,27.8,56.4;145.9,91.4,27.4,7.9"><div class="shot"><img src="img/install-4-folder.webp" width="1064" height="532" alt="The folder picker, inside the OpenReview folder, with the Select Folder button"></div></figure>
+        <figure data-spots="1.9,2.6,27.8,63.4;145.9,91.4,27.4,7.9"><div class="shot"><img src="img/install-4-folder.webp" width="1064" height="532" alt="The folder picker, inside the Freemium folder, with the Select Folder button"></div></figure>
       </li>
       <li>
         <h2>That’s it, go review a game</h2>
         <p>Open a finished game on Chess.com and click <b>Free Review</b>. Refresh the page if it was already open.</p>
-        <p class="tip">For puzzles, click <b>Free Puzzles</b> on the puzzles page.</p>
+        <p class="tip">Free Puzzles is on the puzzles page. Insights and Openings are in the menu on the left.</p>
         <figure data-spots="24.6,65.3,166.4,30.1"><div class="shot"><img src="img/install-5-review.webp" width="904" height="452" alt="A finished game on Chess.com with the Free Review button under Game Review"></div></figure>
       </li>
     </ol>

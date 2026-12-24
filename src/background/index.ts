@@ -1,10 +1,25 @@
 import { fetchLichessCloudEval } from '@/engine/lichess-cloud';
 import { evaluatePositionRemote, testRemoteEngine } from '@/engine/remote-engine';
+import { loadSettings, watchSettings } from '@/storage/settings';
 import type {
+  OpenReviewSettings,
   PortFromClientMessage,
   PortToClientMessage,
   RuntimeRequestMessage,
 } from '@/shared/types';
+
+/** Ad requests from Chess.com pages are blocked while the switch for it is on (public/rules/ads.json). */
+async function applyAdBlocking(settings: Pick<OpenReviewSettings, 'hideUpsells'>): Promise<void> {
+  try {
+    await chrome.declarativeNetRequest.updateEnabledRulesets(
+      settings.hideUpsells ? { enableRulesetIds: ['ads'] } : { disableRulesetIds: ['ads'] },
+    );
+  } catch (err) {
+    console.warn('Freemium: could not switch ad blocking', err);
+  }
+}
+void loadSettings().then(applyAdBlocking);
+watchSettings((settings) => void applyAdBlocking(settings));
 
 let creatingOffscreen: Promise<void> | null = null;
 const requestToPort = new Map<string, chrome.runtime.Port>();

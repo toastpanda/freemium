@@ -231,12 +231,16 @@ export interface OpenReviewSettings {
   showMoveTimes: boolean;
   /** Coach shown in the review: 'knight' (animated mascot) or a Chess.com coach id. */
   coach: string;
-  /** Master volume 0..1 for all OpenReview sounds. */
+  /** Master volume 0..1 for all Freemium sounds. */
   soundVolume: number;
   /** Bumped when a default changes meaning; see migrate() in storage/settings.ts. */
   settingsRev: number;
-  /** 'auto' uses the live Chess.com piece set when available; 'bundled' forces OpenReview's own set. */
+  /** 'auto' uses the live Chess.com piece set when available; 'bundled' forces Freemium's own set. */
   pieceSet: PieceSetPreference;
+  /** Block Chess.com's ads, and hide upgrade buttons and upgrade popups. */
+  hideUpsells: boolean;
+  /** Whose games Insights and Openings show; empty means whoever is signed in. */
+  playerName: string;
 }
 
 export type PieceSetPreference = 'auto' | 'bundled';
@@ -307,6 +311,7 @@ export type RuntimeRequestMessage =
   | { type: 'REMOTE_ENGINE_EVAL'; fen: string; depth: number; multipv: number; config: RemoteEngineConfig }
   | { type: 'OPEN_REVIEW_FROM_POPUP' }
   | { type: 'OPEN_PUZZLES_FROM_POPUP' }
+  | { type: 'OPEN_STATS_FROM_POPUP'; page: 'insights' | 'openings' }
   | { type: 'LOAD_PUZZLES'; band: number }
   | { type: 'OPEN_PLAYGROUND' }
   | { type: 'OFFSCREEN_PING' }

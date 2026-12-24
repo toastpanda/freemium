@@ -70,7 +70,7 @@ export function checkGameFinishedStatus(url: string, doc: Document): GameFinishe
     if (hasControl(container, ACTIVE_CONTROL_PATTERN)) {
       return {
         isFinished: false,
-        reason: 'A game is in progress. OpenReview stays off during games for Fair Play.',
+        reason: 'A game is in progress. Freemium stays off during games for Fair Play.',
       };
     }
   }
@@ -107,7 +107,7 @@ export function checkGameFinishedStatus(url: string, doc: Document): GameFinishe
   if (/\/(game\/(live|daily)\/\d+|(live|daily)\/game\/\d+|play\/(online|computer))/i.test(url)) {
     return {
       isFinished: false,
-      reason: 'This game doesn’t look finished yet. OpenReview opens once the game is over.',
+      reason: 'This game doesn’t look finished yet. Freemium opens once the game is over.',
     };
   }
   return { isFinished: false, reason: 'No finished game on this page.' };

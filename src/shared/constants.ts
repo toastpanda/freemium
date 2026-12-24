@@ -245,6 +245,9 @@ export const REMOTE_ENGINE_PRESETS: RemoteEnginePresetMeta[] = [
   },
 ];
 
+/** Added to a game's address to open our review of it straight away. */
+export const REVIEW_HASH = '#freemium-review';
+
 export const DEFAULT_SETTINGS: OpenReviewSettings = {
   analysisDepth: 16,
   workerCount: defaultWorkerCount(),
@@ -265,4 +268,6 @@ export const DEFAULT_SETTINGS: OpenReviewSettings = {
   soundVolume: 1,
   settingsRev: 4,
   pieceSet: 'auto',
+  hideUpsells: true,
+  playerName: '',
 };

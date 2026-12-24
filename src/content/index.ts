@@ -1,18 +1,27 @@
-import { extractCurrentChessComGame } from '@/chesscom/extractor';
+import { detectLoggedInUsername, extractCurrentChessComGame } from '@/chesscom/extractor';
 import { checkGameFinishedStatus, isGameInProgress } from '@/chesscom/fair-play';
 import { isPuzzlePath, isReviewablePath } from '@/chesscom/game-url';
-import { isOpenReviewMounted, mountOpenReviewInPlace, mountPuzzlesInPlace, unmountOpenReview } from '@/chesscom/mount';
+import { isOpenReviewMounted, mountOpenReviewInPlace, mountPuzzlesInPlace, mountStatsPage, unmountOpenReview } from '@/chesscom/mount';
 import { detectChessComBoardTheme, detectChessComLiveTheme } from '@/chesscom/theme-detector';
-import { loadSettings } from '@/storage/settings';
+import { REVIEW_HASH } from '@/shared/constants';
+import { closeUpsellPopup, isPaymentPath, setUpsellsHidden } from '@/chesscom/upsells';
+import { loadSettings, watchSettings } from '@/storage/settings';
 import type { RuntimeRequestMessage } from '@/shared/types';
 import type { PuzzleEntry } from '@/ui/PuzzleWorkspace';
+import type { StatsPage } from '@/ui/StatsWorkspace';
 
 const SIDEBAR_BTN_ID = 'openreview-sidebar-trigger';
 const MODAL_BTN_ID = 'openreview-modal-trigger';
 /** One id per place, because the menu and the bar under it can both be on screen. */
 const PUZZLE_BTN_IDS = ['openreview-puzzles-trigger', 'openreview-puzzles-menu-trigger'] as const;
 /** The popup opens this address when you're not on a puzzle page yet. */
-const PUZZLES_HASH = '#openreview-puzzles';
+const PUZZLES_HASH = '#freemium-puzzles';
+/** Insights and Openings: our entries in Chess.com's left menu, which also work as addresses. */
+const STATS_PAGES: Array<{ page: StatsPage; label: string; icon: string }> = [
+  { page: 'insights', label: 'Insights', icon: 'rating-stats' },
+  { page: 'openings', label: 'Openings', icon: 'book-open-knight' },
+];
+const statsHash = (page: StatsPage) => `#freemium-${page}`;
 const OUR_IDS: string[] = [SIDEBAR_BTN_ID, MODAL_BTN_ID, ...PUZZLE_BTN_IDS];
 
 /**
@@ -121,7 +130,7 @@ interface TriggerKind {
 
 const REVIEW_TRIGGER: TriggerKind = {
   label: 'Free Review',
-  title: 'Free, unlimited Game Review on your device with Stockfish (OpenReview)',
+  title: 'Free, unlimited Game Review on your device with Stockfish (Freemium)',
   icon: TRIGGER_ICON,
   onClick: () => void launchOpenReview(),
   onIntent: () => prefetchGame(),
@@ -133,8 +142,8 @@ const PUZZLE_ICON =
 
 const puzzleTrigger = (entry: PuzzleEntry): TriggerKind => ({
   label: entry === 'rush' ? 'Free Puzzle Rush' : 'Free Puzzles',
-  note: 'Unlimited, by OpenReview',
-  title: 'Free, unlimited puzzles (OpenReview)',
+  note: 'Unlimited, by Freemium',
+  title: 'Free, unlimited puzzles (Freemium)',
   icon: PUZZLE_ICON,
   onClick: () => launchPuzzles(entry),
 });
@@ -343,17 +352,17 @@ async function launchOpenReview(): Promise<void> {
   try {
     const status = checkGameFinishedStatus(window.location.href, document);
     if (!status.isFinished) {
-      showInlineToast(`OpenReview: ${status.reason}`);
+      showInlineToast(`Freemium: ${status.reason}`);
       return;
     }
 
     // Usually ready already (prefetched on hover); only mention loading if it's actually slow.
-    const slowTimer = window.setTimeout(() => showInlineToast('Loading game for OpenReview...'), 600);
+    const slowTimer = window.setTimeout(() => showInlineToast('Loading game for Freemium...'), 600);
     const game = await (takePrefetchedGame() ?? extractCurrentChessComGame(window.location.href, document));
     window.clearTimeout(slowTimer);
     if (!game) {
       showInlineToast(
-        'OpenReview couldn’t read the moves from this page yet. Wait for the game to finish loading or reload the tab, then try again.',
+        'Freemium couldn’t read the moves from this page yet. Wait for the game to finish loading or reload the tab, then try again.',
       );
       return;
     }
@@ -363,7 +372,7 @@ async function launchOpenReview(): Promise<void> {
     mountOpenReviewInPlace(game, theme, liveTheme);
     document.getElementById('openreview-toast')?.remove();
   } catch {
-    showInlineToast('OpenReview couldn’t open on this page. Reload the tab and try again.');
+    showInlineToast('Freemium couldn’t open on this page. Reload the tab and try again.');
   } finally {
     launching = false;
   }
@@ -378,6 +387,107 @@ function launchPuzzles(entry: PuzzleEntry): void {
   } catch {
     showInlineToast('Free Puzzles couldn’t open on this page. Reload the tab and try again.');
   }
+}
+
+/** Opens Insights or Openings, but never on top of a game that isn't known to be over. */
+function launchStats(page: StatsPage): boolean {
+  if (isGameInProgress(document)) {
+    showInlineToast('A game is in progress. Freemium stays off during games for Fair Play.');
+    return false;
+  }
+  const { href, pathname } = window.location;
+  if (isReviewablePath(pathname) && !checkGameFinishedStatus(href, document).isFinished) return false;
+  mountStatsPage(page, detectChessComBoardTheme(document), detectChessComLiveTheme(document), detectLoggedInUsername(document));
+  return true;
+}
+
+/** Adds Insights and Openings to Chess.com's left menu, built like its own entries. */
+function injectMenuLinks(): void {
+  const menu = document.querySelector('#sidebar-main-menu');
+  const model = menu?.querySelector<HTMLAnchorElement>('[data-pin] a.sidebar-link');
+  if (!menu || !model || document.getElementById('openreview-menu-insights')) return;
+  let after = menu.querySelector('[data-pin="train"]') ?? model.closest('[data-pin]')!;
+  for (const { page, label, icon } of STATS_PAGES) {
+    const item = document.createElement('div');
+    item.id = `openreview-menu-${page}`;
+    const wrapper = document.createElement('div');
+    wrapper.className = model.parentElement?.className ?? '';
+    const link = document.createElement('a');
+    link.className = model.className;
+    link.href = `https://www.chess.com/analysis${statsHash(page)}`;
+    link.title = `${label} from your own games, free (Freemium)`;
+    const img = document.createElement('img');
+    img.className = model.querySelector('img')?.className ?? '';
+    img.src = `https://assets-ds.chess.com/color-icons/${icon}.svg`;
+    img.width = img.height = 24;
+    img.alt = '';
+    const text = document.createElement('span');
+    text.className = model.querySelector('.sidebar-link-text')?.className ?? '';
+    text.textContent = label;
+    link.append(img, text);
+    link.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // On a page where a game may still be on, follow the link instead; during one, do nothing.
+      if (launchStats(page) || isGameInProgress(document)) e.preventDefault();
+    });
+    wrapper.append(link);
+    item.append(wrapper);
+    after.after(item);
+    after = item;
+  }
+}
+
+/** Opens a page asked for in the address, or in place of Chess.com's own paid Insights. */
+let insightsOpenedFor = '';
+/** Chess.com greets first visits to a page with a popup, which would land on top of ours. */
+let clearIntroUntil = 0;
+function clearIntro(): void {
+  if (performance.now() > clearIntroUntil || !isOpenReviewMounted()) return;
+  const close = document.querySelector<HTMLElement>('dialog.cc-modal-component [class*="cc-close-button-component"]');
+  // A popup that answers a click was asked for
+  if (close && performance.now() - lastClickAt > 2500) close.click();
+}
+/** The address as it was opened: Chess.com's analysis page drops the part after # before we run. */
+let openedHash = ((): string => {
+  const entry = performance.getEntriesByType('navigation')[0];
+  return entry?.name.match(/#freemium-\w+$/)?.[0] ?? '';
+})();
+function openStatsFromAddress(): void {
+  const { hash, pathname, search } = window.location;
+  const asked = STATS_PAGES.find(({ page }) => statsHash(page) === hash || statsHash(page) === openedHash);
+  if (asked) {
+    // The board carries the visitor's pieces and colours, so wait for it (it always comes on /analysis).
+    if (/^\/analysis/.test(pathname) && !document.querySelector('wc-chess-board .piece, .board .piece') && performance.now() < 8000) {
+      window.setTimeout(scheduleInject, 300);
+      return;
+    }
+    openedHash = '';
+    history.replaceState(history.state, '', pathname + search);
+    if (launchStats(asked.page)) clearIntroUntil = performance.now() + 12000;
+  } else if (/^\/insights(\/|$)/.test(pathname)) {
+    if (hideUpsells && insightsOpenedFor !== pathname && launchStats('insights')) insightsOpenedFor = pathname;
+  } else {
+    insightsOpenedFor = '';
+  }
+}
+
+/** Off until the settings have been read, so nothing flickers for someone who turned it off. */
+let hideUpsells = false;
+
+/** What to say when a popup is closed: only if it answered a click, or the button would seem dead. */
+let lastClickAt = -Infinity;
+document.addEventListener('click', (e) => e.isTrusted && (lastClickAt = performance.now()), true);
+
+function tidyUpsells(): void {
+  const on = hideUpsells && !isPaymentPath(window.location.pathname);
+  setUpsellsHidden(document, on);
+  if (!on || !closeUpsellPopup(document) || performance.now() - lastClickAt > 2500) return;
+  const instead = isPuzzlePath(window.location.pathname)
+    ? ' Free Puzzles has no limit.'
+    : document.getElementById(SIDEBAR_BTN_ID) || document.getElementById(MODAL_BTN_ID)
+      ? ' Free Review has no limit.'
+      : '';
+  showInlineToast(`That part of Chess.com is paid.${instead}`);
 }
 
 /** Puts Free Puzzles under Chess.com's own main button on each puzzle page. */
@@ -425,6 +535,10 @@ function injectPuzzleButtons(): void {
 }
 
 function injectTriggerButtons(): void {
+  injectMenuLinks();
+  clearIntro();
+  if (isOpenReviewMounted()) return;
+  openStatsFromAddress();
   if (isOpenReviewMounted()) return;
   injectPuzzleButtons();
 
@@ -455,8 +569,13 @@ function injectTriggerButtons(): void {
   // 3. Optional Auto-Open setting
   if (autoOpenedPath !== window.location.pathname) {
     void loadSettings().then((settings) => {
-      if (settings.autoOpenReview && autoOpenedPath !== window.location.pathname) {
+      const asked = openedHash === REVIEW_HASH || window.location.hash === REVIEW_HASH;
+      if ((settings.autoOpenReview || asked) && autoOpenedPath !== window.location.pathname) {
         autoOpenedPath = window.location.pathname;
+        if (asked) {
+          openedHash = '';
+          history.replaceState(history.state, '', window.location.pathname + window.location.search);
+        }
         void launchOpenReview();
       }
     });
@@ -475,8 +594,20 @@ chrome.runtime.onMessage.addListener((msg: RuntimeRequestMessage, _sender, sendR
     sendResponse({ ok: true });
     return false;
   }
+  if (msg.type === 'OPEN_STATS_FROM_POPUP') {
+    // A running game means no new tab either
+    sendResponse({ ok: launchStats(msg.page), playing: isGameInProgress(document) });
+    return false;
+  }
   return false;
 });
+
+const applySettings = (settings: { hideUpsells: boolean }) => {
+  hideUpsells = settings.hideUpsells;
+  tidyUpsells();
+};
+void loadSettings().then(applySettings);
+watchSettings(applySettings);
 
 // Watch SPA navigation & DOM updates cleanly
 let scheduled = false;
@@ -498,9 +629,14 @@ const scheduleInject = () => {
   }, 300);
 };
 
-const observer = new MutationObserver(scheduleInject);
+const observer = new MutationObserver(() => {
+  // Popups go at once, not after the pause the buttons wait for
+  if (hideUpsells) tidyUpsells();
+  scheduleInject();
+});
 observer.observe(document.documentElement, { childList: true, subtree: true });
 window.addEventListener('popstate', scheduleInject);
+window.addEventListener('hashchange', scheduleInject);
 
 // Initial check
 scheduleInject();
