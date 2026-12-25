@@ -212,7 +212,7 @@ describe('classifier — all 10 move classifications', () => {
     ).toBe('excellent');
   });
 
-  it('does not inflate Best count for forced moves or hopeless positions', () => {
+  it('keeps forced moves out of Best, and calls only the engine’s first choice Best', () => {
     // Only legal move (not mate in 1)
     expect(
       classifyMove({
@@ -243,7 +243,7 @@ describe('classifier — all 10 move classifications', () => {
       }),
     ).toBe('best');
 
-    // Hopeless position (winBefore <= 6%)
+    // Lost already, but still the best try
     expect(
       classifyMove({
         ply: 40,
@@ -256,9 +256,9 @@ describe('classifier — all 10 move classifications', () => {
         inBook: false,
         isSacrifice: false,
       }),
-    ).toBe('good');
+    ).toBe('best');
 
-    // Already-crushing garbage time (winBefore >= 96%, tiny gap)
+    // Winning anyway, still the first choice
     expect(
       classifyMove({
         ply: 42,
@@ -272,6 +272,6 @@ describe('classifier — all 10 move classifications', () => {
         inBook: false,
         isSacrifice: false,
       }),
-    ).toBe('excellent');
+    ).toBe('best');
   });
 });

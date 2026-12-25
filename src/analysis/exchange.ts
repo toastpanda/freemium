@@ -13,6 +13,23 @@ export const PIECE_VALUES: Record<PieceSymbol, number> = {
 /** Attackers sort by value; the king captures last (it can only take undefended pieces). */
 const attackerOrder = (type: PieceSymbol) => (type === 'k' ? 100 : PIECE_VALUES[type]);
 
+/**
+ * chess.js's own moves without the public ones' cost: `move()` writes two FENs and the notation for
+ * every try, which was most of the time it took to build a review.
+ */
+interface RawMove {
+  from: number;
+  to: number;
+  promotion?: PieceSymbol;
+}
+type RawChess = {
+  _moves(options: { square: Square }): RawMove[];
+  _makeMove(move: RawMove): void;
+  _undoMove(): unknown;
+};
+/** chess.js numbers squares 0x88 style, from a8. */
+const rawSquare = (sq: Square) => (8 - Number(sq[1])) * 16 + sq.charCodeAt(0) - 97;
+
 export interface ExchangeResult {
   /** Material the side to move nets by starting captures on the square (never below 0). */
   gain: number;
@@ -31,14 +48,14 @@ export function exchangeOn(chess: Chess, square: Square): ExchangeResult | null 
   const attackers = chess
     .attackers(square, us)
     .sort((a, b) => attackerOrder(chess.get(a)!.type) - attackerOrder(chess.get(b)!.type));
+  const raw = chess as unknown as RawChess;
+  const to = rawSquare(square);
   for (const from of attackers) {
-    try {
-      chess.move({ from, to: square, promotion: 'q' });
-    } catch {
-      continue; // pinned, or the check isn't answered
-    }
+    const take = raw._moves({ square: from }).find((m) => m.to === to && (!m.promotion || m.promotion === 'q'));
+    if (!take) continue; // pinned, or the check isn't answered
+    raw._makeMove(take);
     const reply = exchangeOn(chess, square)?.gain ?? 0;
-    chess.undo();
+    raw._undoMove();
     return { gain: Math.max(0, PIECE_VALUES[target.type] - reply), from };
   }
   return null;
@@ -49,8 +66,23 @@ export interface EnPrisePiece extends ExchangeResult {
   type: PieceSymbol;
 }
 
+/** A review asks about the same positions many times over (labels, coach, arrows, Skills). */
+export function remember<T>(compute: () => T, cache: Map<string, T>, key: string): T {
+  const known = cache.get(key);
+  if (known !== undefined) return known;
+  const value = compute();
+  if (cache.size >= 4000) cache.clear();
+  cache.set(key, value);
+  return value;
+}
+const winnable = new Map<string, EnPrisePiece[]>();
+
 /** The enemy pieces the side to move can win material on, most valuable gain first. */
 export function winnablePieces(chess: Chess): EnPrisePiece[] {
+  return [...remember(() => findWinnable(chess), winnable, chess.fen())];
+}
+
+function findWinnable(chess: Chess): EnPrisePiece[] {
   const us = chess.turn();
   const found: EnPrisePiece[] = [];
   for (const row of chess.board()) {

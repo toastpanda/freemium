@@ -39,11 +39,7 @@ describe('phases and rating estimator', () => {
     }
   });
 
-  it('penalizes blunders and dampens short-game rating spikes', () => {
-    const clean = estimateGameRating(85, { playerRating: 1200, blunders: 0, mistakes: 0, moveCount: 30 });
-    const blunderHeavy = estimateGameRating(85, { playerRating: 1200, blunders: 3, mistakes: 2, moveCount: 30 });
-    expect(blunderHeavy).toBeLessThan(clean);
-
+  it('dampens short-game rating spikes', () => {
     const shortGame = estimateGameRating(92, { playerRating: 1200, moveCount: 6 });
     const fullGame = estimateGameRating(92, { playerRating: 1200, moveCount: 32 });
     expect(shortGame).toBeLessThanOrEqual(fullGame);

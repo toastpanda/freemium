@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { BOARD_THEMES, CLASSIFICATION_META } from '@/shared/constants';
 import type { MoveClassification, PieceColor, ResolvedBoardThemeId } from '@/shared/types';
-import { ClassificationBadge, VerdictIcon } from '@/ui/assets/badges';
+import { ClassificationBadge, SKILL_GOLD, SkillBadge, VerdictIcon } from '@/ui/assets/badges';
 import { ChessPiece } from '@/ui/assets/pieces';
 import { matchPieces, type BoardPiece, type IdentifiedPiece } from '@/ui/piece-identity';
 
@@ -19,13 +19,16 @@ export interface ChessBoardProps {
   flipped: boolean;
   themeId: ResolvedBoardThemeId;
   lastMove?: { from: string; to: string } | null;
-  badge?: { square: string; classification: MoveClassification } | null;
+  /** The move's rating: tints both squares and sits on the corner (unless `hidden`). */
+  badge?: { square: string; classification: MoveClassification; skill?: boolean; hidden?: boolean } | null;
   /** Puzzle verdict on the last move: a tick or cross on its square, and both squares tinted. */
   mark?: { square: string; kind: 'correct' | 'incorrect' } | null;
   /** Fills the hint square with this colour instead of the pulsing gold frame. */
   hintColor?: string;
   arrows?: BoardArrow[];
   hintSquare?: string | null;
+  /** Squares the coach points at, filled with their colour. */
+  marks?: Array<{ square: string; color: string }>;
   interactive?: boolean;
   onMoveAttempt?: (from: string, to: string, promotion?: 'q' | 'r' | 'b' | 'n') => void;
   onWheelStep?: (delta: -1 | 1) => void;
@@ -42,6 +45,13 @@ export interface ChessBoardProps {
 export const ARROW_BEST = { color: 'rgb(150, 190, 70)', opacity: 0.84 };
 export const ARROW_LINE = { color: 'rgb(92, 168, 224)', opacity: 0.78 };
 export const ARROW_USER = { color: 'rgb(255, 170, 0)', opacity: 0.8 };
+/** The coach's arrows: a stronger move, a threat, the idea behind a move, the opponent's plan. */
+export const COACH_TONES = {
+  good: 'rgb(150, 190, 70)',
+  danger: 'rgb(250, 90, 70)',
+  idea: 'rgb(255, 170, 0)',
+  plan: 'rgb(82, 176, 220)',
+} as const;
 /** Chess.com's puzzle colours. */
 const MARK_TINTS = { correct: 'rgba(172, 206, 89, 0.5)', incorrect: 'rgba(255, 119, 105, 0.5)' };
 export const PUZZLE_HINT_TINT = 'rgba(27, 172, 166, 0.5)';
@@ -141,6 +151,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   hintColor,
   arrows = [],
   hintSquare = null,
+  marks = [],
   interactive = true,
   onMoveAttempt,
   onWheelStep,
@@ -385,9 +396,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   };
 
   const allArrows = [...arrows, ...userArrows];
-  const badgeMeta = badge ? CLASSIFICATION_META[badge.classification] : null;
-  const moveTint = badgeMeta
-    ? `color-mix(in srgb, ${badgeMeta.color} 50%, transparent)`
+  const badgeColor = badge ? (badge.skill ? SKILL_GOLD : CLASSIFICATION_META[badge.classification].color) : null;
+  const moveTint = badgeColor
+    ? `color-mix(in srgb, ${badgeColor} 50%, transparent)`
     : mark
       ? MARK_TINTS[mark.kind]
       : (highlightColor ?? LAST_MOVE_TINT);
@@ -405,6 +416,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     highlightSquares.push({ sq: lastMove.from, color: moveTint, key: 'lm-from' });
     highlightSquares.push({ sq: lastMove.to, color: moveTint, key: 'lm-to' });
   }
+  for (const m of marks) {
+    highlightSquares.push({ sq: m.square, color: `color-mix(in srgb, ${m.color} 60%, transparent)`, key: `co-${m.square}` });
+  }
   if (selectedSquare) highlightSquares.push({ sq: selectedSquare, color: highlightColor ?? SELECTED_TINT, key: 'sel' });
   for (const m of markedSquares) {
     highlightSquares.push({ sq: m.square, color: `color-mix(in srgb, ${m.color} 80%, transparent)`, key: `mk-${m.square}` });
@@ -415,9 +429,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const badgeSquare = badge?.square ?? mark?.square;
   if (badgeSquare) {
     const { col, row } = squareToCell(badgeSquare, flipped);
-    const size = 12.5 * 0.42;
-    const left = Math.min(100 - size, (col + 1) * 12.5 - size * 0.62);
-    const top = Math.max(0, row * 12.5 - size * 0.36);
+    const size = 12.5 * 0.375;
+    const left = Math.min(100 - size, (col + 1) * 12.5 - size * 0.65);
+    const top = Math.max(0, row * 12.5 - size * 0.37);
     badgeStyle = { left: `${left}%`, top: `${top}%`, width: `${size}%`, height: `${size}%` };
   }
 
@@ -577,13 +591,17 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       )}
 
       {/* Classification badge */}
-      {badge && badgeStyle && (
+      {badge && !badge.hidden && badgeStyle && (
         <div
-          key={`${badge.square}-${badge.classification}`}
-          className={`or-board-badge is-${badge.classification}`}
+          key={`${badge.square}-${badge.classification}${badge.skill ? '-skill' : ''}`}
+          className={`or-board-badge is-${badge.skill ? 'skill' : badge.classification}`}
           style={badgeStyle}
         >
-          <ClassificationBadge classification={badge.classification} size={64} className="or-board-badge-svg" />
+          {badge.skill ? (
+            <SkillBadge size={64} className="or-board-badge-svg" />
+          ) : (
+            <ClassificationBadge classification={badge.classification} size={64} className="or-board-badge-svg" />
+          )}
         </div>
       )}
 

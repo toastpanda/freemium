@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { effectiveWorkerCount } from '@/engine/worker-count';
 import { Chess } from 'chess.js';
+import { coachMarks, lineMarks, type CoachMarks } from '@/analysis/coach-arrows';
 import { exportAnnotatedPgn } from '@/analysis/pgn-export';
 import { buildGameReview, extractFensFromPgn } from '@/analysis/review-builder';
 import { getCapturedPieces } from '@/analysis/tactics';
@@ -22,9 +22,14 @@ import type {
   PositionEval,
   RemoteEngineConfig,
   ResolvedBoardThemeId,
+  Takeaway,
   VariationState,
   VariationStep,
 } from '@/shared/types';
+import { SKILL_BY_ID } from '@/skills/catalog';
+import { availableAwards } from '@/skills/detect';
+import { claim, EMPTY_PROGRESS, loadSkillProgress, pointsIn, saveSkillProgress } from '@/skills/progress';
+import type { SkillAward, SkillId, SkillProgress } from '@/skills/types';
 import {
   getCachedReview,
   isFavoriteReview,
@@ -42,20 +47,25 @@ import {
 } from '@/ui/audio/sound';
 import { NEO_PIECE_BASE, PieceSetContext } from '@/ui/assets/pieces';
 import { CoachAvatar, CoachContext } from '@/ui/assets/coach-avatar';
+import { BoardCelebration, CELEBRATION_MS } from '@/ui/components/BoardCelebration';
+import type { BubbleNote } from '@/ui/components/CoachBubble';
+import { CoachPicker } from '@/ui/components/CoachPicker';
 import { AnalysisTab } from '@/ui/components/AnalysisTab';
 import { BoardControls } from '@/ui/components/BoardControls';
 import {
   ARROW_BEST,
   ARROW_LINE,
   ChessBoard,
+  COACH_TONES,
   type BoardArrow,
 } from '@/ui/components/ChessBoard';
 import { EvalBar } from '@/ui/components/EvalBar';
-import { ShareSkills } from './components/ShareSkills';
+import { ShareSkills } from '@/ui/components/ShareSkills';
+import { SkillCard, SkillsMenu } from '@/ui/components/SkillsMenu';
 import { Icon } from '@/ui/components/Icons';
 import type { EvalGraphPoint } from '@/ui/components/EvalGraph';
 import { LoadingOverlay } from '@/ui/components/LoadingOverlay';
-import { MoveReviewView } from '@/ui/components/MoveReviewView';
+import { clockText, MoveReviewView, parseTimeControl, type SkillMoment } from '@/ui/components/MoveReviewView';
 import { PlayerBar } from '@/ui/components/PlayerBar';
 import { SettingsModal } from '@/ui/components/SettingsModal';
 import { SummaryView } from '@/ui/components/SummaryView';
@@ -142,6 +152,10 @@ function delayForAutoPlay(
   return 360;
 }
 
+const NO_MARKS: CoachMarks = { arrows: [], squares: [] };
+const toBoardArrows = (marks: CoachMarks): BoardArrow[] =>
+  marks.arrows.map((a) => ({ from: a.from, to: a.to, ...ARROW_BEST, color: COACH_TONES[a.tone] }));
+
 export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
   game,
   engineClient,
@@ -171,10 +185,31 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
   const [autoPlaying, setAutoPlaying] = useState(false);
 
   // Unified interactive variation & live engine state
-  const [showBestArrow, setShowBestArrow] = useState(true);
+  /** B hides the arrows for now; the setting decides which ones there are. */
+  const [arrowsHidden, setArrowsHidden] = useState(false);
   const [variation, setVariation] = useState<VariationState | null>(null);
   const [liveEval, setLiveEval] = useState<PositionEval | null>(null);
   const [liveEvalStalled, setLiveEvalStalled] = useState(false);
+  /** Explain is playing its line move by move. */
+  const [linePlaying, setLinePlaying] = useState(false);
+
+  // Skills, takeaways and the windows they open
+  const [skillProgress, setSkillProgress] = useState<SkillProgress | null>(null);
+  const skillProgressRef = useRef<SkillProgress>(EMPTY_PROGRESS);
+  skillProgressRef.current = skillProgress ?? EMPTY_PROGRESS;
+  /** The points this game had to give when it was opened; their stars stay for the visit. */
+  const [awards, setAwards] = useState<SkillAward[]>([]);
+  const [skillMoment, setSkillMoment] = useState<SkillMoment | null>(null);
+  const [pointFlown, setPointFlown] = useState(false);
+  const [note, setNote] = useState<BubbleNote | null>(null);
+  const [takeaway, setTakeaway] = useState<Takeaway | null>(null);
+  const [masteredSkill, setMasteredSkill] = useState<SkillId | null>(null);
+  const [skillsTop, setSkillsTop] = useState<number | null>(null);
+  const [openSkill, setOpenSkill] = useState<SkillId | null>(null);
+  const [choosingCoach, setChoosingCoach] = useState(false);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const celebrationTimer = useRef<number | null>(null);
 
   const [retryState, setRetryState] = useState<{
     active: boolean;
@@ -198,7 +233,6 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
   const remoteTriggerKey = settings.remoteEngineEnabled
     ? `${settings.remoteEnginePreset}:${settings.remoteEngineUrl}`
     : '';
-  const effectiveWorkers = effectiveWorkerCount(settings.workerCount, engineIdentity.tag);
 
   const cancelRetryEval = useCallback(() => {
     retryCancelRef.current?.();
@@ -213,10 +247,9 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
   useEffect(() => {
     void loadSettings().then((s) => {
       setSettings(s);
-      setShowBestArrow(s.showBestMoveArrow);
       setSettingsLoaded(true);
     });
-    // A key pasted in the toolbar popup counts at once, without a refresh.
+    void loadSkillProgress().then(setSkillProgress);
     return watchSettings(setSettings);
   }, []);
 
@@ -290,7 +323,6 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
           if (cached && !controller.signal.aborted) {
             setReport(cached);
             setStatus('ready');
-            setCurrentPly(cached.moves.length);
             return;
           }
         }
@@ -344,7 +376,6 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         await saveCachedReview(built, identity.tag);
         setReport(built);
         setStatus('ready');
-        setCurrentPly(built.moves.length);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setErrorMsg(err instanceof Error ? err.message : 'Failed to analyze game.');
@@ -379,7 +410,28 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
   }, [report, currentPly]);
 
   // The marked moves: list icons, graph dots, and where Next and K stop.
-  const highlightPlies = useMemo(() => (report ? highlightedPlies(report.moves) : []), [report]);
+  const skillPlies = useMemo<ReadonlySet<number>>(
+    () => new Set(settings.skills ? awards.map((a) => a.ply) : []),
+    [awards, settings.skills],
+  );
+  const highlightPlies = useMemo(() => {
+    if (!report) return [];
+    const me = report.game.userColor;
+    const other: PieceColor | undefined = me && (me === 'w' ? 'b' : 'w');
+    const only = settings.highlightFor === 'me' ? me : settings.highlightFor === 'opponent' ? other : undefined;
+    return highlightedPlies(report.moves, { only, skillPlies });
+  }, [report, settings.highlightFor, skillPlies]);
+  const highlightSet = useMemo(() => new Set(highlightPlies), [highlightPlies]);
+
+  // What this game can still give is settled when it opens.
+  const awardsFor = useRef<GameReviewReport | null>(null);
+  useEffect(() => {
+    if (!report || !skillProgress || awardsFor.current === report) return;
+    awardsFor.current = report;
+    setAwards(availableAwards(report, skillProgress, { anyAge: mode === 'playground' }));
+  }, [report, skillProgress, mode]);
+  const claimedHere = skillProgress && report ? (skillProgress.claimed[report.gameKey] ?? []) : [];
+  const skillsLeft = settings.skills ? awards.filter((a) => !claimedHere.includes(a.ply)).length : 0;
 
   const { startFen } = useMemo(() => {
     try {
@@ -405,7 +457,22 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
       const fen = step ? step.fen : variation.baseFen;
       const arrows: BoardArrow[] = [];
       const nextStep = variation.steps[variation.cursor + 1];
-      if (nextStep) {
+      if (variation.source === 'explain') {
+        // The coach points at what each move of the line does.
+        const mine = variation.baseFen.split(' ')[1] === fen.split(' ')[1];
+        const before = variation.steps[variation.cursor - 1]?.fen ?? variation.baseFen;
+        const marks = step && !arrowsHidden ? lineMarks(before, step.uci, step.fen, mine ? 'idea' : 'danger') : NO_MARKS;
+        return {
+          fen,
+          lastMove: step ? { from: step.from, to: step.to } : null,
+          badge: null,
+          arrows: toBoardArrows(marks),
+          marks: marks.squares,
+        };
+      }
+      if (arrowsHidden) {
+        // B: no arrows at all.
+      } else if (nextStep) {
         arrows.push({ from: nextStep.from, to: nextStep.to, ...ARROW_BEST });
       } else {
         arrows.push(...liveArrowFor(fen));
@@ -449,40 +516,60 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         fen,
         lastMove: activeMove ? { from: activeMove.from, to: activeMove.to } : null,
         badge: null,
-        arrows: showBestArrow ? liveArrowFor(fen) : [],
+        arrows: arrowsHidden ? [] : liveArrowFor(fen),
       };
     }
 
     if (activeMove) {
-      const arrows: BoardArrow[] = [];
+      const mode = arrowsHidden ? 'off' : settings.reviewArrows;
+      const skill = skillPlies.has(activeMove.ply);
+      const coach =
+        mode === 'coach' || mode === 'both' ? coachMarks(activeMove, report?.moves[activeMove.ply - 2]) : NO_MARKS;
+      const arrows = toBoardArrows(coach);
+      const { bestMoveUci: best } = activeMove;
       if (
-        showBestArrow &&
+        (mode === 'best' || mode === 'both') &&
         !['book', 'best', 'brilliant', 'great'].includes(activeMove.classification) &&
         !activeMove.isForced &&
-        activeMove.bestMoveUci &&
-        activeMove.bestMoveUci.length >= 4 &&
-        activeMove.bestMoveUci !== activeMove.uci
+        best.length >= 4 &&
+        best !== activeMove.uci &&
+        !coach.arrows.some((a) => `${a.from}${a.to}` === best.slice(0, 4))
       ) {
-        arrows.push({
-          from: activeMove.bestMoveUci.slice(0, 2),
-          to: activeMove.bestMoveUci.slice(2, 4),
-          ...ARROW_BEST,
-        });
+        arrows.push({ from: best.slice(0, 2), to: best.slice(2, 4), ...ARROW_BEST, color: COACH_TONES.good });
       }
       return {
         fen: activeMove.fenAfter,
         lastMove: { from: activeMove.from, to: activeMove.to },
-        badge: { square: activeMove.to, classification: activeMove.classification },
+        badge: {
+          square: activeMove.to,
+          classification: activeMove.classification,
+          skill,
+          hidden: !settings.showBoardBadge || (skill && pointFlown),
+        },
         arrows,
+        marks: coach.squares,
       };
     }
 
     return { fen: startFen, lastMove: null, badge: null, arrows: [] as BoardArrow[] };
-  }, [variation, liveEval, retryState, activeMove, showBestArrow, startFen, activeTab]);
+  }, [
+    variation,
+    liveEval,
+    retryState,
+    activeMove,
+    arrowsHidden,
+    settings.reviewArrows,
+    settings.showBoardBadge,
+    skillPlies,
+    pointFlown,
+    report,
+    startFen,
+    activeTab,
+  ]);
 
   // The Best button first takes the played move back (~300 ms). That's an animation, not a place
   // to stop: no engine search and no variation card until the best move is on the board.
-  const isRetracting = variation?.source === 'best-line' && variation.cursor === -1;
+  const isRetracting = variation !== null && variation.source !== 'user' && variation.cursor === -1;
 
   // Single owner of live MultiPV=3 Stockfish evaluation (Analysis tab OR any active variation)
   const ready = status === 'ready' && Boolean(report);
@@ -562,12 +649,13 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         score: m.evalAfter,
         san: m.san,
         classification: m.classification,
-        marked: highlightPlies.includes(m.ply),
+        marked: highlightSet.has(m.ply),
+        skill: skillPlies.has(m.ply),
         gameOver: m.gameOver,
       });
     }
     return pts;
-  }, [report, previewPoints, highlightPlies]);
+  }, [report, previewPoints, highlightSet, skillPlies]);
 
   const captured = useMemo(() => getCapturedPieces(boardView.fen), [boardView.fen]);
 
@@ -607,6 +695,9 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
       plyRef.current = clamped;
       setCurrentPly(clamped);
       setVariation(null);
+      setLinePlaying(false);
+      setNote(null);
+      setTakeaway(null);
       setRetryState({ active: false, status: 'prompt' });
       if (switchToMoves) setReviewSubView('moves');
 
@@ -677,6 +768,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
 
   const stepVariation = useCallback(
     (delta: number) => {
+      setLinePlaying(false);
       const prev = variationRef.current;
       if (!prev) return;
       const nextCursor = prev.cursor + delta;
@@ -706,6 +798,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
 
   const jumpVariationCursor = useCallback(
     (cursor: number) => {
+      setLinePlaying(false);
       const prev = variationRef.current;
       if (!prev) return;
       const clamped = Math.max(-1, Math.min(prev.steps.length - 1, cursor));
@@ -719,56 +812,167 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
     [settings.soundEnabled],
   );
 
-  // "Best Move + Next Possibilities" (shows best move + next 3 moves, not full wall)
+  /** Puts a line on the board: the played move is taken back first when the line replaces it. */
+  const showLine = useCallback(
+    (source: 'best-line' | 'explain', baseFen: string, uciMoves: string[], takeBack: boolean) => {
+      if (!activeMove) return;
+      cancelRetryEval();
+      setRetryState({ active: false, status: 'prompt' });
+      setAutoPlaying(false);
+      setLinePlaying(false);
+      setNote(null);
+      setTakeaway(null);
+      const steps = replayUciSteps(baseFen, uciMoves);
+      if (steps.length === 0) return;
+      const start: VariationState = { anchorPly: currentPly, baseFen, source, steps, cursor: -1 };
+      if (takeBack) playChessSound(pickSoundForSan(activeMove.san), settings.soundEnabled);
+      variationRef.current = start;
+      setVariation(start);
+      window.setTimeout(
+        () => {
+          if (variationRef.current !== start) return;
+          const played = { ...start, cursor: 0 };
+          playChessSound(pickSoundForSan(steps[0].san), settings.soundEnabled);
+          variationRef.current = played;
+          setVariation(played);
+          setLinePlaying(source === 'explain' && settings.autoplayLines);
+        },
+        takeBack ? 300 : 120,
+      );
+    },
+    [activeMove, currentPly, settings.soundEnabled, settings.autoplayLines, cancelRetryEval],
+  );
+
+  const closeLine = useCallback(() => {
+    playChessSound('move', settings.soundEnabled);
+    setLinePlaying(false);
+    variationRef.current = null;
+    setVariation(null);
+  }, [settings.soundEnabled]);
+
+  // Best: the played move goes back, then the best one is played. Its follow-up is one → away.
   const handleShowBestLine = useCallback(() => {
     if (!activeMove) return;
-    cancelRetryEval();
-    setRetryState({ active: false, status: 'prompt' });
-    setAutoPlaying(false);
+    if (variation?.source === 'best-line') closeLine();
+    else showLine('best-line', activeMove.fenBefore, activeMove.bestLineUci.slice(0, 5), true);
+  }, [activeMove, variation, closeLine, showLine]);
 
-    if (variation?.source === 'best-line' && variation.anchorPly === currentPly) {
-      setVariation(null);
+  // Explain: what the move leads to, played out with a word from the coach on every move. For a
+  // missed chance, that's the chance itself.
+  const handleExplain = useCallback(() => {
+    if (!activeMove) return;
+    if (variation?.source === 'explain') closeLine();
+    else if (activeMove.classification === 'miss' && activeMove.bestLineUci.length > 0) {
+      showLine('explain', activeMove.fenBefore, activeMove.bestLineUci.slice(0, 5), true);
+    } else if (activeMove.replyUci?.length) {
+      showLine('explain', activeMove.fenAfter, activeMove.replyUci.slice(0, 5), false);
+    }
+  }, [activeMove, variation, closeLine, showLine]);
+
+  useEffect(() => {
+    if (!linePlaying || !variation) return;
+    if (variation.cursor >= variation.steps.length - 1) {
+      setLinePlaying(false);
       return;
     }
+    // Long enough to read what the coach says about the move, whatever the delay is set to.
+    const timer = window.setTimeout(() => {
+      if (variationRef.current !== variation) return;
+      const next = { ...variation, cursor: variation.cursor + 1 };
+      playChessSound(pickSoundForSan(next.steps[next.cursor].san), settings.soundEnabled);
+      variationRef.current = next;
+      setVariation(next);
+    }, settings.lineDelay + 240);
+    return () => window.clearTimeout(timer);
+  }, [linePlaying, variation, settings.lineDelay, settings.soundEnabled]);
 
-    const bestUcis = activeMove.bestLineUci.slice(0, 4);
-    const steps = replayUciSteps(activeMove.fenBefore, bestUcis);
-    if (steps.length === 0) return;
+  // Landing on a move that gives a Skill point opens its strip. The point is claimed once it lands
+  // there, so flicking past a move doesn't use it up.
+  const showsMove = activeTab === 'review' && reviewSubView === 'moves' && !variation && !retryState.active;
+  useEffect(() => {
+    if (celebrationTimer.current !== null) window.clearTimeout(celebrationTimer.current);
+    celebrationTimer.current = null;
+    setMasteredSkill(null);
+    setPointFlown(false);
+    const award = settings.skills ? awards.find((a) => a.ply === currentPly) : undefined;
+    if (!award || !report || activeTab !== 'review' || reviewSubView !== 'moves') {
+      setSkillMoment(null);
+      return;
+    }
+    const progress = skillProgressRef.current;
+    const earning = !(progress.claimed[report.gameKey] ?? []).includes(award.ply);
+    const points = Math.min(SKILL_BY_ID[award.skill].target, pointsIn(award.skill, progress) + (earning ? 1 : 0));
+    setSkillMoment({ ply: award.ply, skill: award.skill, points, earning });
+    setPointFlown(!earning);
+    if (earning) playChessSound('skillHighlight', settings.soundEnabled, 0.12);
+    // Only a new move (or a new game's points) starts a new moment.
+  }, [currentPly, awards, activeTab, reviewSubView, settings.skills]);
 
-    // Like Chess.com: take the played move back first, then play the best move, so both slides
-    // are visible instead of one jump.
-    const retracted: VariationState = {
-      anchorPly: currentPly,
-      baseFen: activeMove.fenBefore,
-      source: 'best-line',
-      steps,
-      cursor: -1,
-    };
-    playChessSound(pickSoundForSan(activeMove.san), settings.soundEnabled);
-    variationRef.current = retracted;
-    setVariation(retracted);
-    window.setTimeout(() => {
-      if (variationRef.current !== retracted) return;
-      const played = { ...retracted, cursor: 0 };
-      playChessSound(pickSoundForSan(steps[0].san), settings.soundEnabled);
-      variationRef.current = played;
-      setVariation(played);
-    }, 300);
-  }, [activeMove, variation, currentPly, settings.soundEnabled, cancelRetryEval]);
-
-  const handleExploreBeforeMove = useCallback(() => {
-    if (!activeMove) return;
-    cancelRetryEval();
-    setRetryState({ active: false, status: 'prompt' });
-    setAutoPlaying(false);
-    setVariation({
-      anchorPly: currentPly,
-      baseFen: activeMove.fenBefore,
-      source: 'user',
-      steps: [],
-      cursor: -1,
+  const handleSkillLanded = () => {
+    const award = awards.find((a) => a.ply === skillMoment?.ply);
+    if (!award || !report) return;
+    const result = claim(skillProgressRef.current, report.gameKey, award);
+    if (!result) return;
+    skillProgressRef.current = result.progress;
+    setSkillProgress(result.progress);
+    void saveSkillProgress(result.progress);
+    if (!result.mastered) {
+      playChessSound('skillProgress', settings.soundEnabled);
+      return;
+    }
+    playChessSound('skillMastery', settings.soundEnabled);
+    setMasteredSkill(award.skill);
+    const next = result.unlocked[0];
+    setNote({
+      star: true,
+      before: `You’ve mastered ${result.skill.name}!`,
+      text: next ? `That’s ${result.skill.target} out of ${result.skill.target}. Next up: ${next.name}.` : `That’s ${result.skill.target} out of ${result.skill.target}. Great work!`,
     });
-  }, [activeMove, currentPly, cancelRetryEval]);
+    celebrationTimer.current = window.setTimeout(() => {
+      setMasteredSkill(null);
+      if (!next) return;
+      playChessSound('skillUnlocked', settings.soundEnabled);
+      setOpenSkill(next.id);
+    }, CELEBRATION_MS + 500);
+  };
+  useEffect(
+    () => () => {
+      if (celebrationTimer.current !== null) window.clearTimeout(celebrationTimer.current);
+    },
+    [],
+  );
+
+  /** The middle of the played move's square, where a Skill point sets off from. */
+  const skillOrigin = () => {
+    const board = stageRef.current?.querySelector('.or-board')?.getBoundingClientRect();
+    if (!board || !activeMove) return null;
+    const col = activeMove.to.charCodeAt(0) - 97;
+    const row = 8 - Number(activeMove.to[1]);
+    const cell = board.width / 8;
+    return {
+      x: board.left + ((flipped ? 7 - col : col) + 0.88) * cell,
+      y: board.top + ((flipped ? 7 - row : row) + 0.12) * cell,
+    };
+  };
+
+  const handleTakeaway = (t: Takeaway) => {
+    if (takeaway?.area === t.area) {
+      setTakeaway(null);
+      setNote(null);
+      return;
+    }
+    selectPly(t.ply, true, 'silent');
+    playChessSound('takeaway', settings.soundEnabled);
+    setTakeaway(t);
+    setNote({ before: t.title, text: t.text });
+  };
+
+  /** The menu covers the panel from under the coach's buttons, as on Chess.com. */
+  const openSkillsMenu = () => {
+    const panel = panelRef.current?.getBoundingClientRect();
+    const actions = panelRef.current?.querySelector('.or-review-actions')?.getBoundingClientRect();
+    setSkillsTop(panel && actions ? Math.round(actions.bottom - panel.top + 8) : 64);
+  };
 
   const handleJumpKeyMoment = useCallback(
     (direction: -1 | 1) => {
@@ -853,7 +1057,8 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
       ) {
         return;
       }
-      if (showSettings && e.key !== 'Escape') return;
+      const windowOpen = showSettings || choosingCoach || openSkill !== null;
+      if (windowOpen && e.key !== 'Escape') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       let handled = true;
@@ -877,9 +1082,11 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
       } else if (lower === 'f') {
         setFlipped((v) => !v);
       } else if (lower === 'b') {
-        setShowBestArrow((v) => !v);
+        setArrowsHidden((v) => !v);
       } else if (lower === 'm' && activeTab === 'review' && reviewSubView === 'moves') {
         handleShowBestLine();
+      } else if (lower === 'e' && activeTab === 'review' && reviewSubView === 'moves') {
+        handleExplain();
       } else if (
         lower === 'r' &&
         activeTab === 'review' &&
@@ -894,11 +1101,15 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         e.preventDefault();
         handleToggleAutoPlay();
       } else if (e.key === 'Escape') {
-        if (showSettings) setShowSettings(false);
+        if (openSkill) setOpenSkill(null);
+        else if (choosingCoach) setChoosingCoach(false);
+        else if (showSettings) setShowSettings(false);
+        else if (skillsTop !== null) setSkillsTop(null);
         else if (autoPlaying) setAutoPlaying(false);
         else {
           cancelRetryEval();
           setRetryState({ active: false, status: 'prompt' });
+          setLinePlaying(false);
           setVariation(null);
         }
       } else {
@@ -915,6 +1126,10 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
     stepVariation,
     selectPly,
     showSettings,
+    choosingCoach,
+    openSkill,
+    skillsTop,
+    handleExplain,
     autoPlaying,
     activeTab,
     reviewSubView,
@@ -1030,7 +1245,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
             );
           } else {
             showWrongWithSnapback(
-              `${moved.san} gives up too much (${formatEval(score)}). Try again or click Show moves.`,
+              `${moved.san} gives up too much (${formatEval(score)}). Try again, or press Best to see it.`,
             );
           }
         };
@@ -1062,6 +1277,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         if (!moved) return;
         playChessSound(pickSoundForSan(moved.san), settings.soundEnabled);
         setAutoPlaying(false);
+        setLinePlaying(false);
         const newStep: VariationStep = {
           uci: `${moved.from}${moved.to}${moved.promotion ?? ''}`,
           san: moved.san,
@@ -1083,6 +1299,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
           const nextSteps = [...kept, newStep];
           return {
             ...prev,
+            source: 'user',
             steps: nextSteps,
             cursor: nextSteps.length - 1,
           };
@@ -1158,14 +1375,17 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
   );
 
   const clocks = useMemo(() => {
-    const result: { w?: string; b?: string } = {};
+    // Before a side's first move its clock shows the starting time, as on Chess.com.
+    const tc = parseTimeControl(game.timeControl);
+    const start = tc ? clockText(tc.base) : undefined;
+    const result: { w?: string; b?: string } = { w: start, b: start };
     if (!report) return result;
     for (let i = 0; i < Math.min(currentPly, report.moves.length); i++) {
       const m = report.moves[i];
       if (m.clock) result[m.color] = m.clock;
     }
     return result;
-  }, [report, currentPly]);
+  }, [report, currentPly, game.timeControl]);
 
   const sideToMove: PieceColor = useMemo(() => {
     const parts = boardView.fen.split(' ');
@@ -1193,6 +1413,9 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
   const exitRetryAndLines = () => {
     cancelRetryEval();
     setRetryState({ active: false, status: 'prompt' });
+    setLinePlaying(false);
+    variationRef.current = null;
+    retryActiveRef.current = false;
     setVariation(null);
   };
 
@@ -1215,11 +1438,22 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
     return 'Something interrupted the engine before it finished. Try running the review again.';
   })();
 
+  const toggleSound = () => {
+    // Off means off, even on a page that can no longer save it.
+    setSettings((prev) => ({ ...prev, soundEnabled: !settings.soundEnabled }));
+    void handleSaveSettings({ soundEnabled: !settings.soundEnabled }).catch(() => {});
+  };
+  const leave = () => {
+    abortRef.current?.abort();
+    cancelRetryEval();
+    onClose?.();
+  };
+
   const activeEngineLabel = report?.engineLabel ?? engineIdentity.label;
   const annotatedPgn = useMemo(() => (report ? exportAnnotatedPgn(report) : undefined), [report]);
   const handleWheelStep = useCallback(
     (delta: -1 | 1) => {
-      if (!ready || retryState.active || showSettings) return;
+      if (!ready || retryState.active || showSettings || openSkill || choosingCoach) return;
       setAutoPlaying(false);
       if (variationRef.current) {
         stepVariation(delta);
@@ -1231,7 +1465,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         );
       }
     },
-    [ready, retryState.active, showSettings, stepVariation, selectPly, activeTab, reviewSubView],
+    [ready, retryState.active, showSettings, openSkill, choosingCoach, stepVariation, selectPly, activeTab, reviewSubView],
   );
 
   return (
@@ -1251,7 +1485,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
             isToMove={sideToMove === topPlayer.color}
           />
 
-          <div className="or-board-stage">
+          <div className={`or-board-stage${skillMoment?.earning && !pointFlown && showsMove ? ' is-earning' : ''}`} ref={stageRef}>
             {settings.showEvalBar && <EvalBar score={evalScore} flipped={flipped} gameOver={gameOver} />}
             <ChessBoard
               fen={boardView.fen}
@@ -1260,6 +1494,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
               lastMove={boardView.lastMove}
               badge={boardView.badge}
               arrows={boardView.arrows}
+              marks={boardView.marks?.map((m) => ({ square: m.square, color: COACH_TONES[m.tone] }))}
               hintSquare={retryState.active ? (retryState.hintSquare ?? null) : null}
               interactive
               onMoveAttempt={handleBoardMove}
@@ -1270,15 +1505,11 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
               highlightColor={settings.boardTheme === 'auto' ? liveTheme?.highlightColor : undefined}
               fastSlides={playingThrough}
             />
+            {masteredSkill && <BoardCelebration celebration={{ kind: 'skill', value: 0, skill: masteredSkill }} />}
             <BoardControls
               soundEnabled={settings.soundEnabled}
               onSettings={() => setShowSettings(true)}
               onFlip={() => setFlipped((v) => !v)}
-              onToggleSound={() => {
-                // Off means off, even on a page that can no longer save it.
-                setSettings((prev) => ({ ...prev, soundEnabled: !settings.soundEnabled }));
-                void handleSaveSettings({ soundEnabled: !settings.soundEnabled }).catch(() => {});
-              }}
             />
           </div>
 
@@ -1292,40 +1523,29 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         </div>
 
         {/* Sidebar */}
-        <aside className="or-panel" aria-label="Game Review">
+        <aside className="or-panel" aria-label="Game Review" ref={panelRef}>
           <header className="or-panel-header">
             <div className="or-header-side">
-              {(() => {
-                const back =
-                  ready && activeTab === 'analysis'
-                    ? { label: 'Back to review', run: () => {
-                        setActiveTab('review');
-                        setReviewSubView(currentPly > 0 ? 'moves' : 'summary');
-                      } }
-                    : ready && inMoves
-                      ? { label: 'Back to report', run: () => setReviewSubView('summary') }
-                      : onClose
-                        ? {
-                            label: mode === 'extension' ? 'Close review and return to Chess.com' : 'Close',
-                            run: () => {
-                              abortRef.current?.abort();
-                              cancelRetryEval();
-                              onClose();
-                            },
-                          }
-                        : null;
-                return back ? (
-                  <button
-                    type="button"
-                    className="or-icon-btn"
-                    title={back.label}
-                    aria-label={back.label}
-                    onClick={back.run}
-                  >
-                    <Icon name="arrowLeft" size={22} />
-                  </button>
-                ) : null;
-              })()}
+              {ready && (activeTab === 'analysis' || inMoves) && (
+                <button
+                  type="button"
+                  className="or-icon-btn"
+                  title={activeTab === 'analysis' ? 'Back to the review' : 'Back to the report'}
+                  aria-label={activeTab === 'analysis' ? 'Back to the review' : 'Back to the report'}
+                  onClick={() => {
+                    if (activeTab === 'analysis') {
+                      setActiveTab('review');
+                      setReviewSubView(currentPly > 0 ? 'moves' : 'summary');
+                    } else {
+                      exitRetryAndLines();
+                      setAutoPlaying(false);
+                      setReviewSubView('summary');
+                    }
+                  }}
+                >
+                  <Icon name="arrowLeft" size={26} />
+                </button>
+              )}
               {report && mode === 'extension' && (
                 <button
                   type="button"
@@ -1337,7 +1557,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                     void toggleFavoriteReview(report).then(setIsFavorite);
                   }}
                 >
-                  <Icon name={isFavorite ? 'heartFilled' : 'heart'} size={22} />
+                  <Icon name={isFavorite ? 'heartFilled' : 'heart'} size={26} />
                 </button>
               )}
             </div>
@@ -1345,11 +1565,21 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
               <Icon
                 name={activeTab === 'analysis' ? 'analysis' : 'reviewMag'}
                 size={26}
-                className={`or-panel-title-icon${inMoves ? ' is-reviewing' : ''}`}
+                className={`or-panel-title-icon${activeTab === 'review' ? ' is-reviewing' : ''}`}
               />
               <h1>{activeTab === 'analysis' ? 'Analysis' : 'Game Review'}</h1>
             </div>
             <div className="or-header-actions">
+              <button
+                type="button"
+                className="or-icon-btn"
+                title={settings.soundEnabled ? 'Mute sounds' : 'Unmute sounds'}
+                aria-label={settings.soundEnabled ? 'Mute sounds' : 'Unmute sounds'}
+                aria-pressed={!settings.soundEnabled}
+                onClick={toggleSound}
+              >
+                <Icon name={settings.soundEnabled ? 'volume' : 'mute'} size={24} />
+              </button>
               {/* In Analysis the title already has the magnifier, and the back arrow leads out. */}
               {ready && activeTab !== 'analysis' && (
                 <button
@@ -1363,7 +1593,18 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                     setActiveTab('analysis');
                   }}
                 >
-                  <Icon name="analysis" size={22} />
+                  <Icon name="analysis" size={24} />
+                </button>
+              )}
+              {onClose && (
+                <button
+                  type="button"
+                  className="or-icon-btn"
+                  title={mode === 'extension' ? 'Back to Chess.com' : 'Close'}
+                  aria-label={mode === 'extension' ? 'Close the review' : 'Close'}
+                  onClick={leave}
+                >
+                  <Icon name="close" size={20} />
                 </button>
               )}
             </div>
@@ -1375,15 +1616,10 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                 completed={progress.completed}
                 total={progress.total}
                 depth={settings.analysisDepth}
-                workerCount={effectiveWorkers}
-                engineLabel={engineIdentity.label}
                 phase={progress.phase}
-                previewPoints={previewPoints}
                 game={game}
-                onCancel={() => {
-                  abortRef.current?.abort();
-                  onClose?.();
-                }}
+                showAvatar={settings.showCoachAvatar}
+                onChooseCoach={() => setChoosingCoach(true)}
               />
             )}
 
@@ -1421,6 +1657,9 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                 report={report}
                 evalPoints={evalPoints}
                 currentPly={currentPly}
+                skillPoints={skillsLeft > 0 ? skillsLeft : null}
+                showAvatar={settings.showCoachAvatar}
+                onChooseCoach={() => setChoosingCoach(true)}
                 onSelectPly={(ply, scrubbing) => selectPly(ply, true, scrubbing ? 'silent' : 'normal')}
                 onScrub={scrubTick}
                 onJumpToClassification={jumpToClassification}
@@ -1430,27 +1669,43 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
             {ready && report && inMoves && (
               <MoveReviewView
                 report={report}
+                settings={settings}
                 evalPoints={evalPoints}
                 currentPly={currentPly}
                 activeMove={activeMove}
+                highlights={highlightSet}
+                skillPlies={skillPlies}
+                skillMoment={showsMove ? skillMoment : null}
+                note={variation ? null : note}
+                takeaway={takeaway}
                 variation={variation}
                 isRetracting={isRetracting}
+                explaining={variation?.source === 'explain'}
                 liveEval={liveEval}
-                liveEvalStalled={liveEvalStalled}
-                showMoveTimes={settings.showMoveTimes}
                 retryState={retryState}
                 onSelectPly={(ply, scrubbing) => selectPly(ply, false, scrubbing ? 'silent' : 'normal')}
                 onScrub={scrubTick}
-                onToggleShowMoves={handleShowBestLine}
-                onExploreAlternatives={handleExploreBeforeMove}
+                onChooseCoach={() => setChoosingCoach(true)}
+                onExplain={handleExplain}
+                onToggleBest={handleShowBestLine}
                 onToggleRetry={toggleRetry}
                 onShowRetryHint={handleShowRetryHint}
                 onJumpVariationCursor={jumpVariationCursor}
-                onPlayVariationLine={handlePlayVariationLine}
                 onResetToMainline={exitRetryAndLines}
-                onNext={() => jumpToPly(nextHighlightedPly(report.moves, currentPly))}
+                onNext={() => {
+                  exitRetryAndLines();
+                  jumpToPly(nextHighlightedPly(report.moves, currentPly, highlightPlies));
+                }}
                 nextDisabled={atEnd}
-                onShowReport={() => setReviewSubView('summary')}
+                onSelectTakeaway={handleTakeaway}
+                onSkillTakeoff={() => setPointFlown(true)}
+                onSkillLanded={handleSkillLanded}
+                skillOrigin={skillOrigin}
+                onOpenSkill={setOpenSkill}
+                onShowReport={() => {
+                  exitRetryAndLines();
+                  setReviewSubView('summary');
+                }}
                 onNewGame={
                   mode === 'extension'
                     ? () => {
@@ -1481,13 +1736,13 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
 
           {/* Docked footer: Start Review on the report, Chess.com's five-button transport elsewhere. */}
           {ready && report && (
-            <footer className="or-panel-footer">
+            <footer className={`or-panel-footer${activeTab === 'review' && reviewSubView === 'summary' ? ' is-start' : ''}`}>
               {activeTab === 'review' && reviewSubView === 'summary' ? (
                 <div key="start" className="or-footer-primary">
                   <button
                     type="button"
                     className="or-btn-primary is-xl"
-                    onClick={() => selectPly(1, true)}
+                    onClick={() => selectPly(currentPly > 0 && currentPly < report.moves.length ? currentPly : 1, true)}
                   >
                     Start Review
                   </button>
@@ -1548,11 +1803,44 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                 </div>
               )}
               {!(activeTab === 'review' && reviewSubView === 'summary') && (
-                <ShareSkills report={report} fen={boardView.fen} />
+                <ShareSkills
+                  report={report}
+                  fen={boardView.fen}
+                  onOpenSkills={settings.skills && activeTab === 'review' ? openSkillsMenu : undefined}
+                />
               )}
             </footer>
           )}
+          {skillsTop !== null && settings.skills && (
+            <div className="or-skills-layer" style={{ top: skillsTop }}>
+              <SkillsMenu
+                progress={skillProgress ?? EMPTY_PROGRESS}
+                onOpenSkill={setOpenSkill}
+                onClose={() => setSkillsTop(null)}
+              />
+            </div>
+          )}
         </aside>
+
+        {openSkill && (
+          <SkillCard
+            id={openSkill}
+            themeId={resolvedTheme}
+            boardImageUrl={liveBoardImage}
+            onClose={() => setOpenSkill(null)}
+          />
+        )}
+
+        {choosingCoach && (
+          <CoachPicker
+            value={settings.coach}
+            onPick={(coach) => {
+              setSettings((prev) => ({ ...prev, coach }));
+              void handleSaveSettings({ coach }).catch(() => {});
+            }}
+            onClose={() => setChoosingCoach(false)}
+          />
+        )}
 
         {showSettings && (
           <SettingsModal

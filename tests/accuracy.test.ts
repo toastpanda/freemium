@@ -1,41 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { computeGameAccuracy, computeMoveAccuracy } from '@/analysis/accuracy';
+import type { EvalScore } from '@/shared/types';
+
+const cp = (value: number): EvalScore => ({ type: 'cp', value });
+const mate = (value: number): EvalScore => ({ type: 'mate', value });
 
 describe('accuracy', () => {
-  it('scores zero win-percent loss near 100%', () => {
-    expect(computeMoveAccuracy(0)).toBeGreaterThanOrEqual(99.5);
-    expect(computeMoveAccuracy(0)).toBeLessThanOrEqual(100);
+  it('gives a perfect move, and a perfect game, exactly 100', () => {
+    expect(computeMoveAccuracy(cp(30), cp(30), 'w')).toBe(100);
+    expect(computeMoveAccuracy(cp(30), cp(28), 'w')).toBe(100);
+    expect(computeGameAccuracy(Array(30).fill(100))).toBe(100);
   });
 
-  it('drops monotonically as win-percent loss increases', () => {
-    const a0 = computeMoveAccuracy(0);
-    const a5 = computeMoveAccuracy(5);
-    const a15 = computeMoveAccuracy(15);
-    const a35 = computeMoveAccuracy(35);
-    expect(a0).toBeGreaterThan(a5);
-    expect(a5).toBeGreaterThan(a15);
-    expect(a15).toBeGreaterThan(a35);
-    expect(a35).toBeGreaterThanOrEqual(0);
+  it('drops as a move gives away more, the same for both sides', () => {
+    const lost = [50, 150, 300, 600].map((c) => computeMoveAccuracy(cp(0), cp(-c), 'w'));
+    expect([...lost].sort((a, b) => b - a)).toEqual(lost);
+    expect(computeMoveAccuracy(cp(0), cp(150), 'b')).toBeCloseTo(lost[1]);
   });
 
-  it('aggregates game accuracy cleanly within [0, 100] and down-weights garbage-time moves', () => {
-    const high = computeGameAccuracy([98, 97, 99, 95, 96], [52, 55, 58, 60, 62]);
-    const low = computeGameAccuracy([95, 30, 20, 80, 15], [50, 50, 20, 15, 5]);
-    expect(high).toBeGreaterThan(94);
-    expect(low).toBeLessThan(65);
-    expect(low).toBeGreaterThan(0);
+  it('punishes walking into mate and letting one go', () => {
+    expect(computeMoveAccuracy(cp(-900), mate(-2), 'w')).toBeLessThan(computeMoveAccuracy(cp(-900), cp(-1500), 'w') / 2);
+    expect(computeMoveAccuracy(mate(2), cp(900), 'w')).toBeLessThan(40);
+    expect(computeMoveAccuracy(mate(2), mate(4), 'w')).toBe(100);
+  });
 
-    // Padded with 100% moves at 1% win chance (already lost) should NOT surge accuracy massively
-    const noPad = computeGameAccuracy([40, 50, 45, 55], [50, 45, 30, 15]);
-    const padded = computeGameAccuracy(
-      [40, 50, 45, 55, 100, 100, 100, 100],
-      [50, 45, 30, 15, 2, 1, 1, 1],
-    );
-    const fullWeight = computeGameAccuracy(
-      [40, 50, 45, 55, 100, 100, 100, 100],
-      [50, 45, 30, 15, 50, 50, 50, 50],
-    );
-    expect(padded).toBeLessThan(fullWeight);
-    expect(padded).toBeGreaterThan(noPad);
+  it('lets bad moves weigh more than good ones, and stays within 0 to 100', () => {
+    expect(computeGameAccuracy([100, 100, 100, 0])).toBeLessThan(75);
+    expect(computeGameAccuracy([0, 0, 0])).toBe(0);
+    expect(computeGameAccuracy([])).toBe(0);
   });
 });

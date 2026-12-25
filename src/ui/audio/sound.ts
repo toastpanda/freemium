@@ -27,8 +27,14 @@ export type ChessSoundType =
   | 'great'
   | 'mistake'
   | 'blunder'
+  | 'tricky'
   | 'retryCorrect'
   | 'retryWrong'
+  | 'skillHighlight'
+  | 'skillProgress'
+  | 'skillMastery'
+  | 'skillUnlocked'
+  | 'takeaway'
   | 'scrubTick';
 
 type Ctx = BaseAudioContext;
@@ -376,6 +382,19 @@ const SAMPLE_FILES: Partial<Record<ChessSoundType, string>> = {
   retryWrong: 'incorrect',
 };
 
+/** Sounds that aren't part of a sound theme: the review's key moves, Skills and takeaways. */
+const REVIEW_BASE = 'https://assets-ds.chess.com/sounds/';
+const REVIEW_FILES: Partial<Record<ChessSoundType, string>> = {
+  brilliant: 'key-moves/brilliant-84f659b',
+  tricky: 'key-moves/tricky-ab80995',
+  blunder: 'key-moves/blunder-5edeea1',
+  skillHighlight: 'skills/skill-highlight-0feb65b',
+  skillProgress: 'skills/skill-progress-ed0134d',
+  skillMastery: 'skills/skill-mastery-5235b3a',
+  skillUnlocked: 'skills/skill-unlocked-92da641',
+  takeaway: 'game-actions/takeaway-navigate-4f46772',
+};
+
 let sampleBase: string | null = null;
 const sampleBuffers = new Map<ChessSoundType, AudioBuffer>();
 let sampleGain: GainNode | null = null;
@@ -392,8 +411,12 @@ export function setSampleSoundBase(base: string | null): void {
   if (!base) return;
   const ctx = getCtx();
   if (!ctx || typeof fetch === 'undefined') return;
-  for (const [sound, file] of Object.entries(SAMPLE_FILES) as Array<[ChessSoundType, string]>) {
-    void fetch(`${base}${file}.mp3`)
+  const files = [
+    ...Object.entries(SAMPLE_FILES).map(([sound, file]) => [sound, `${base}${file}.mp3`]),
+    ...Object.entries(REVIEW_FILES).map(([sound, file]) => [sound, `${REVIEW_BASE}${file}.mp3`]),
+  ] as Array<[ChessSoundType, string]>;
+  for (const [sound, url] of files) {
+    void fetch(url)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => {
@@ -443,8 +466,8 @@ export function playChessSound(sound: ChessSoundType, enabled = true, delaySec =
       src.start(t);
       return;
     }
-    // Chess.com's review has no classification jingles or scrub ticks: stay silent for those.
-    if (!(sound in SAMPLE_FILES)) return;
+    // Chess.com has no sound for the rest (great moves, mistakes, scrubbing): stay silent.
+    if (!(sound in SAMPLE_FILES) && !(sound in REVIEW_FILES)) return;
   }
   schedule(ctx, sound, t);
 }
@@ -480,6 +503,16 @@ function schedule(ctx: Ctx, sound: ChessSoundType, t: number): void {
       return playRetryCorrect(ctx, t);
     case 'retryWrong':
       return playRetryWrong(ctx, t);
+    case 'tricky':
+      return playGreat(ctx, t);
+    case 'skillHighlight':
+    case 'takeaway':
+      return playNotify(ctx, t);
+    case 'skillProgress':
+      return playGreat(ctx, t);
+    case 'skillMastery':
+    case 'skillUnlocked':
+      return playBrilliant(ctx, t);
     case 'scrubTick':
       return playScrubTick(ctx, t);
   }
@@ -499,8 +532,14 @@ export const ALL_SOUNDS: ChessSoundType[] = [
   'great',
   'mistake',
   'blunder',
+  'tricky',
   'retryCorrect',
   'retryWrong',
+  'skillHighlight',
+  'skillProgress',
+  'skillMastery',
+  'skillUnlocked',
+  'takeaway',
   'scrubTick',
 ];
 
@@ -535,6 +574,8 @@ export function pickClassificationCue(classification: string): ChessSoundType | 
       return 'brilliant';
     case 'great':
       return 'great';
+    case 'tricky':
+      return 'tricky';
     case 'mistake':
     case 'miss':
       return 'mistake';

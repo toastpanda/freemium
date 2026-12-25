@@ -5,7 +5,8 @@ export interface BoardControlsProps {
   soundEnabled: boolean;
   onSettings: () => void;
   onFlip: () => void;
-  onToggleSound: () => void;
+  /** Left out where the panel's header has the sound button. */
+  onToggleSound?: () => void;
 }
 
 /** Small controls on the board's right edge, as on Chess.com. */
@@ -32,15 +33,17 @@ export const BoardControls: React.FC<BoardControlsProps> = ({ soundEnabled, onSe
   return (
     <>
       <div className="or-board-controls" aria-label="Board controls">
-        <button type="button" className="or-board-ctl" title="Settings" aria-label="Settings" onClick={onSettings}>
+        <button type="button" className="or-board-ctl is-always" title="Settings" aria-label="Settings" onClick={onSettings}>
           <Icon name="gear" size={18} />
         </button>
         <button type="button" className="or-board-ctl" title="Flip board (F)" aria-label="Flip board" onClick={onFlip}>
           <Icon name="flip" size={18} />
         </button>
-        <button type="button" className="or-board-ctl" title={soundLabel} aria-label={soundLabel} onClick={onToggleSound}>
-          <Icon name={soundEnabled ? 'volume' : 'mute'} size={18} />
-        </button>
+        {onToggleSound && (
+          <button type="button" className="or-board-ctl" title={soundLabel} aria-label={soundLabel} onClick={onToggleSound}>
+            <Icon name={soundEnabled ? 'volume' : 'mute'} size={18} />
+          </button>
+        )}
       </div>
       <div className="or-board-controls is-bottom" aria-label="Board size">
         <button type="button" className="or-board-ctl" title={fullLabel} aria-label={fullLabel} onClick={toggleFullscreen}>

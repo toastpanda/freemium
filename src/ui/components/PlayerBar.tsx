@@ -2,6 +2,7 @@ import React from 'react';
 import type { PieceSymbol } from 'chess.js';
 import type { PlayerInfo } from '@/shared/types';
 import { ChessPiece } from '@/ui/assets/pieces';
+import { Icon } from './Icons';
 
 export interface PlayerBarProps {
   player: PlayerInfo;
@@ -86,10 +87,10 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
         <div className="or-captured-row">
           {groups.map((g) => (
-            <span key={g.type} className="or-captured-group">
+            <span key={g.type} className={`or-captured-group is-${player.color === 'w' ? 'b' : 'w'}`}>
               {Array.from({ length: g.count }, (_, i) => (
                 <span key={i} className="or-captured-piece">
-                  <ChessPiece color="w" type={g.type} figurine />
+                  <ChessPiece color="w" type={g.type} figurine outline={player.color === 'w'} />
                 </span>
               ))}
             </span>
@@ -98,8 +99,9 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       </div>
       {clock && (
-        <div className={`or-clock ${player.color === 'w' ? 'is-white' : 'is-black'}${isToMove ? ' is-active' : ''}`}>
-          {formatClock(clock)}
+        <div className={`or-clock${isToMove ? ' is-active' : ''}`}>
+          {isToMove && <Icon name="clock" size={24} />}
+          <span>{formatClock(clock)}</span>
         </div>
       )}
     </div>

@@ -1,11 +1,16 @@
 import React from 'react';
 import { rankFor } from '@/puzzles/levels';
 import { ChessPiece, PIECE_NAMES } from '@/ui/assets/pieces';
+import { SKILL_BY_ID } from '@/skills/catalog';
+import type { SkillId } from '@/skills/types';
+import { SkillIcon } from '@/ui/assets/skill-icons';
 import { FeatureIcon } from './FeatureIcon';
 
 export interface Celebration {
-  kind: 'level' | 'streak' | 'record';
+  kind: 'level' | 'streak' | 'record' | 'skill';
   value: number;
+  /** The mastered Skill, for `skill`. */
+  skill?: SkillId;
 }
 
 /** How long it stays, including the fade out. The CSS uses the same time. */
@@ -35,18 +40,22 @@ const TEXT: Record<Celebration['kind'], (n: number) => [string, string]> = {
   level: (n) => (isPromotion(n) ? [`You’re a ${PIECE_NAMES[rankFor(n)]}!`, `Level ${n}`] : [`Level ${n}`, 'Level up!']),
   streak: (n) => [`${n} in a row`, 'Streak!'],
   record: (n) => [String(n), 'New top score!'],
+  skill: () => ['Mastered!', 'Skill'],
 };
 
 /** Shown over the board for a moment. Never blocks it: clicks go straight through. */
 export const BoardCelebration: React.FC<{ celebration: Celebration }> = ({ celebration }) => {
-  const [big, small] = TEXT[celebration.kind](celebration.value);
+  const [big, plain] = TEXT[celebration.kind](celebration.value);
+  const small = celebration.skill ? SKILL_BY_ID[celebration.skill].name : plain;
   return (
     <div className="or-pz-party" role="status">
       {CONFETTI.map((style, i) => (
         <i key={i} style={style} />
       ))}
       <div className="or-pz-party-icon">
-        {celebration.kind === 'level' && isPromotion(celebration.value) ? (
+        {celebration.skill ? (
+          <SkillIcon id={celebration.skill} size={160} />
+        ) : celebration.kind === 'level' && isPromotion(celebration.value) ? (
           <ChessPiece color="w" type={rankFor(celebration.value)} />
         ) : celebration.kind === 'level' ? (
           <svg viewBox="0 0 100 100" aria-hidden="true">

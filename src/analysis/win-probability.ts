@@ -31,23 +31,6 @@ export function evalToPlayerWinPercent(score: EvalScore, color: PieceColor): num
 }
 
 /**
- * A flatter win curve for decided positions. On the normal curve a +12 and a +6 position are
- * both ~100%, so in a won or lost game almost any move "loses nothing" and scores ~100 accuracy.
- * This curve keeps separating such evals, so throwing away a big advantage (or collapsing further
- * in a lost one) still shows up.
- */
-const FLAT_COEFF = WIN_PROB_COEFF * 0.3;
-const FLAT_MAX_CP = 3000;
-
-export function evalToPlayerFlatPercent(score: EvalScore, color: PieceColor): number {
-  let cp: number;
-  if (score.type === 'mate') cp = score.value > 0 ? FLAT_MAX_CP : score.value < 0 ? -FLAT_MAX_CP : 0;
-  else cp = clamp(score.value, -FLAT_MAX_CP, FLAT_MAX_CP);
-  const white = 50 + 50 * (2 / (1 + Math.exp(FLAT_COEFF * cp)) - 1);
-  return color === 'w' ? white : 100 - white;
-}
-
-/**
  * Compares two White-perspective EvalScores. Returns >0 if `a` is better for White than `b`.
  */
 export function compareWhiteScores(a: EvalScore, b: EvalScore): number {

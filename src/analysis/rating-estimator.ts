@@ -2,21 +2,20 @@ import { clamp } from './win-probability';
 
 /*
  * Game Rating, matching how Chess.com describes it: your move quality compared with what is
- * expected at your rating, with realistic restraint on noisy single games and blunder-heavy play.
+ * expected at your rating, with some restraint on noisy single games.
  *
- * The typical-accuracy curve was fitted to 157 public Chess.com games (314 player-games,
- * ratings 100–3400): about 63% at 100, 78% at 1200, 83% at 2000 and 86% at 3200.
+ * Typical accuracy rises almost evenly with rating in Chess.com's published accuracies (320 public
+ * games, 640 player-games): about 67 at 300, 73 at 1200, 79 at 2000 and 85 at 2800.
  *
  * For rated players, the swing around the player's own rating uses a softer slope (24 Elo per
- * accuracy point, smoothly bounded with tanh at ±520) plus short-game dampening and a gentle
- * blunder/mistake/miss realism adjustment.
+ * accuracy point, smoothly bounded with tanh at ±520) plus short-game
+ * dampening. Errors are already in the accuracy, so they aren't counted a second time.
  *
  * For unrated players (guests, pasted PGNs), a calibrated piecewise-linear anchor curve replaces
  * the old OLS linear fit that inflated mid-range accuracies into ~1500+ ratings.
  */
-const EXPECTED_BASE = 60.31;
-const EXPECTED_GAIN = 27.64;
-const EXPECTED_SCALE = 1171;
+const EXPECTED_BASE = 64;
+const EXPECTED_PER_ELO = 0.0077;
 const ELO_PER_POINT = 24;
 const MAX_DELTA = 520;
 const ELO_PER_POINT_UP = 19;
@@ -41,7 +40,7 @@ const UNRATED_ANCHORS: ReadonlyArray<[acc: number, rating: number]> = [
 
 /** Typical accuracy (0–100) for a player of this rating. */
 export function expectedAccuracy(rating: number): number {
-  return EXPECTED_BASE + EXPECTED_GAIN * (1 - Math.exp(-Math.max(0, rating) / EXPECTED_SCALE));
+  return EXPECTED_BASE + EXPECTED_PER_ELO * Math.max(0, rating);
 }
 
 /**
@@ -69,9 +68,6 @@ const usable = (r?: number): r is number =>
 export interface GameRatingContext {
   playerRating?: number;
   opponentRating?: number;
-  blunders?: number;
-  mistakes?: number;
-  misses?: number;
   moveCount?: number;
 }
 
@@ -85,7 +81,7 @@ export function estimateGameRating(
   context: GameRatingContext = {},
 ): number {
   const acc = clamp(accuracy, 0, 100);
-  const { playerRating, opponentRating, blunders, mistakes, misses, moveCount } = context;
+  const { playerRating, opponentRating, moveCount } = context;
 
   let estimate: number;
   if (usable(playerRating)) {
@@ -104,19 +100,6 @@ export function estimateGameRating(
     estimate = ratingFromAccuracyAlone(acc);
     if (usable(opponentRating)) {
       estimate = (1 - OPPONENT_PULL) * estimate + OPPONENT_PULL * opponentRating;
-    }
-  }
-
-  const errorPenalty = Math.min(
-    350,
-    (blunders ?? 0) * 50 + (mistakes ?? 0) * 18 + (misses ?? 0) * 20,
-  );
-  if (errorPenalty > 0) {
-    const floor = playerRating ?? 800;
-    if (estimate > floor) {
-      estimate -= errorPenalty * 0.65;
-    } else {
-      estimate -= errorPenalty * 0.35;
     }
   }
 

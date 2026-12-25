@@ -33,6 +33,8 @@ export type IconName =
   | 'share'
   | 'reviewMag'
   | 'bulb'
+  | 'bulbPlain'
+  | 'clock'
   | 'question'
   | 'solution'
   | 'bolt'
@@ -67,6 +69,20 @@ export const Icon: React.FC<{ name: IconName; size?: number; className?: string 
           <path d="M12 5.2a5.6 5.6 0 0 0-3.4 10c.7.6 1 1.2 1 2h4.8c0-.8.3-1.4 1-2a5.6 5.6 0 0 0-3.4-10z" fill="currentColor" />
           <path d="M10 19.4h4M12 .8v1.6M3.6 4.3l1.2 1.2M20.4 4.3l-1.2 1.2M1.6 11.4h1.7M20.7 11.4h1.7" {...stroke} strokeWidth={2} />
           <path d="M10.4 21.6h3.2" {...stroke} strokeWidth={2} />
+        </svg>
+      );
+    case 'bulbPlain':
+      return (
+        <svg {...common}>
+          <path fill="currentColor" d="M12 1.8a7 7 0 0 0-4.3 12.5c.8.64 1.3 1.5 1.3 2.5v.4h6v-.4c0-1 .5-1.86 1.3-2.5A7 7 0 0 0 12 1.8z" />
+          <path fill="currentColor" d="M9 18.7h6v1.6c0 1-.8 1.9-1.9 1.9h-2.2c-1 0-1.9-.9-1.9-1.9z" />
+        </svg>
+      );
+    case 'clock':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" {...stroke} strokeWidth={2.4} />
+          <path {...stroke} strokeWidth={2.4} d="M12 6.8V12l3.6 2.1" />
         </svg>
       );
     case 'question':
@@ -319,8 +335,12 @@ export const Icon: React.FC<{ name: IconName; size?: number; className?: string 
     case 'share':
       return (
         <svg {...common}>
-          <path {...stroke} strokeWidth={2.2} d="M12 14.5V3.8M7.6 7.9 12 3.5l4.4 4.4" />
-          <path {...stroke} strokeWidth={2.2} d="M8 10.5H6.5a2 2 0 0 0-2 2v6.2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.2a2 2 0 0 0-2-2H16" />
+          <path {...stroke} strokeWidth={2} d="M18 5.2L6.2 12 18 18.8" />
+          <g fill="currentColor">
+            <circle cx="18.3" cy="5" r="3" />
+            <circle cx="5.7" cy="12" r="3" />
+            <circle cx="18.3" cy="19" r="3" />
+          </g>
         </svg>
       );
     case 'graph':

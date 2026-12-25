@@ -1,20 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CLASSIFICATION_META } from '@/shared/constants';
 import type { ExtractedGame } from '@/shared/types';
-import { CoachAvatar } from '@/ui/assets/coach-avatar';
-import { EvalGraph, type EvalGraphPoint } from './EvalGraph';
-import { SUMMARY_ORDER, SummaryAvatar } from './SummaryView';
+import { ClassificationBadge } from '@/ui/assets/badges';
+import { CoachSays } from './CoachBubble';
+import { SUMMARY_ORDER, SummaryAvatar, SummaryRow } from './SummaryView';
 
 export interface LoadingOverlayProps {
   completed: number;
   total: number;
   depth: number;
-  workerCount: number;
-  engineLabel?: string;
   phase?: 'evaluating' | 'refining';
-  previewPoints: EvalGraphPoint[];
   game?: ExtractedGame;
-  onCancel: () => void;
+  showAvatar: boolean;
+  onChooseCoach: () => void;
 }
 
 /** Something to read while the engine works, as Chess.com's coach does. */
@@ -77,16 +75,17 @@ function useSmoothProgress(target: number): number {
   return shown;
 }
 
+const VERTICAL = Array.from({ length: 19 }, (_, i) => i);
+const HORIZONTAL = Array.from({ length: 5 }, (_, i) => i);
+
 export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
   completed,
   total,
   depth,
-  workerCount,
-  engineLabel = 'Stockfish 19',
   phase = 'evaluating',
-  previewPoints,
   game,
-  onCancel,
+  showAvatar,
+  onChooseCoach,
 }) => {
   // While the engine warms up (before the first result) creep to a few percent, as Chess.com does.
   const [warm, setWarm] = useState(0);
@@ -103,120 +102,69 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
     if (total <= 2) return Math.max(warm, ratio * 100);
     return Math.max(warm, ratio * 88);
   })();
-  const shownPct = useSmoothProgress(pctTarget / 100) * 100;
-  const pct = Math.round(shownPct);
+  const pct = useSmoothProgress(pctTarget / 100) * 100;
 
-  // The graph uncovers in step with the percentage. Every evaluated move is drawn (gaps are
-  // bridged until the workers fill them), so the fill never waits on one slow position.
-  const totalPlies = Math.max(1, total - 1);
-  const prefix = useMemo(() => [...previewPoints].sort((a, b) => a.ply - b.ply), [previewPoints]);
-  const reveal = Math.min(1, total <= 2 ? shownPct / 100 : shownPct / 88);
-
-  // Built once per data change, so the 60 fps reveal only restyles a wrapper.
-  const graph = useMemo(
-    () => (
-      <EvalGraph
-        points={prefix.length > 0 ? prefix : [{ ply: 0, score: { type: 'cp', value: 0 } }]}
-        currentPly={-1}
-        onSelectPly={() => {}}
-        totalPlies={totalPlies}
-        interactive={false}
-      />
-    ),
-    [prefix, totalPlies],
-  );
-
-  const [factIndex, setFactIndex] = useState(-1);
+  const [fact, setFact] = useState(() => Math.floor(Math.random() * FACTS.length));
   useEffect(() => {
-    const t = window.setInterval(() => setFactIndex((i) => (i + 1) % FACTS.length), 6500);
+    const t = window.setInterval(() => setFact((i) => (i + 1) % FACTS.length), 6500);
     return () => window.clearInterval(t);
   }, []);
-  const message =
-    factIndex < 0 ? `${engineLabel} is reviewing every move of your game.` : FACTS[factIndex];
 
   return (
     <div className="or-loading">
-      <div className="or-coach">
-        <div className="or-coach-row">
-          <CoachAvatar expression="thinking" size={56} />
-          <div className="or-speech-bubble">
-            <div key={message} className="or-bubble-body or-bubble-content">
-              {message}
-            </div>
-          </div>
-        </div>
-      </div>
+      <CoachSays text={FACTS[fact]} expression="thinking" showAvatar={showAvatar} onChooseCoach={onChooseCoach} />
 
-      <div
-        className="or-loading-graph"
-        role="progressbar"
-        aria-label="Analyzing the game"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-      >
-        <div className="or-loading-reveal" style={{ clipPath: `inset(0 ${(100 - reveal * 100).toFixed(2)}% 0 0)` }}>
-          {graph}
+      <div>
+        <div
+          className="or-load-grid"
+          role="progressbar"
+          aria-label="Analyzing the game"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(pct)}
+        >
+          {VERTICAL.map((i) => (
+            <i key={`v${i}`} className="is-v" style={{ left: `${((i + 1) / 20) * 100}%`, animationDelay: `${i * 20}ms` }} />
+          ))}
+          {HORIZONTAL.map((i) => (
+            <i key={`h${i}`} className="is-h" style={{ top: `${((i + 1) / 6) * 100}%` }} />
+          ))}
+          <span className="or-load-bar" style={{ width: `${pct.toFixed(2)}%` }} />
+          <span className="or-load-pct">{Math.round(pct)}%</span>
         </div>
-        <span className="or-loading-pct">{pct}%</span>
+        <p className="or-load-depth">Depth {depth}</p>
       </div>
 
       {game && <SkeletonReport game={game} />}
-
-      <p className="or-loading-meta">
-        <span>
-          {phase === 'refining' ? 'Double-checking critical moves' : `${completed} of ${total || '…'} positions`}
-          {' · '}
-          {engineLabel}, depth {depth}, {workerCount} {workerCount === 1 ? 'worker' : 'workers'}
-        </span>
-        <button type="button" className="or-link-btn" onClick={onCancel}>
-          Cancel
-        </button>
-      </p>
     </div>
   );
 };
 
-/** The report's own layout with placeholders (memoised: the reveal re-renders every frame). */
+/** The report's own layout with placeholders (memoised: the bar re-renders every frame). */
 const SkeletonReport = React.memo(({ game }: { game: ExtractedGame }) => (
-        <div className="or-sum-grid" aria-hidden="true">
-          <div className="or-sum-row is-players">
-            <span className="or-sum-label">Players</span>
-            <span className="or-sum-cell is-w">
-              <SummaryAvatar player={game.white} winner={game.result === '1-0'} />
-            </span>
-            <span />
-            <span className="or-sum-cell is-b">
-              <SummaryAvatar player={game.black} winner={game.result === '0-1'} />
-            </span>
-          </div>
-          <div className="or-sum-row is-accuracy">
-            <span className="or-sum-label">Accuracy</span>
-            <span className="or-sum-cell is-w">
-              <span className="or-skel-box" />
-            </span>
-            <span />
-            <span className="or-sum-cell is-b">
-              <span className="or-skel-box is-black" />
-            </span>
-          </div>
-          <div className="or-sum-divider" />
-          {SUMMARY_ORDER.map((cls) => {
-            const meta = CLASSIFICATION_META[cls];
-            return (
-              <div key={cls} className="or-sum-row is-class">
-                <span className="or-sum-label">{meta.label}</span>
-                <span className="or-sum-count" style={{ color: meta.color }}>
-                  0
-                </span>
-                <span className="or-sum-icon">
-                  <span className="or-skel-dot" style={{ background: meta.color }} />
-                </span>
-                <span className="or-sum-count" style={{ color: meta.color }}>
-                  0
-                </span>
-              </div>
-            );
-          })}
-        </div>
+  <div className="or-sum-table" aria-hidden="true">
+    <SummaryRow
+      kind="players"
+      label="Players"
+      white={<SummaryAvatar player={game.white} winner={game.result === '1-0'} />}
+      black={<SummaryAvatar player={game.black} winner={game.result === '0-1'} />}
+    />
+    <SummaryRow
+      kind="score"
+      label="Accuracy"
+      white={<span className="or-score-box is-white is-skel" />}
+      black={<span className="or-score-box is-black is-skel" />}
+    />
+    <hr className="or-sum-divider" />
+    {SUMMARY_ORDER.map((cls) => (
+      <SummaryRow
+        key={cls}
+        kind="class"
+        label={CLASSIFICATION_META[cls].label}
+        white={<span className="or-sum-none">–</span>}
+        icon={<ClassificationBadge classification={cls} size={24} />}
+        black={<span className="or-sum-none">–</span>}
+      />
+    ))}
+  </div>
 ));

@@ -75,6 +75,8 @@ export interface ChessPieceProps {
   forceBundled?: boolean;
   /** Flat single-colour silhouette (figurine style), uses currentColor. */
   figurine?: boolean;
+  /** With `figurine`: only the outline, the way Chess.com writes Black's pieces. */
+  outline?: boolean;
 }
 
 interface Palette {
@@ -83,6 +85,7 @@ interface Palette {
   stroke: string;
   detail: string;
   highlight: string;
+  width?: number;
 }
 
 const WHITE: Palette = {
@@ -104,7 +107,7 @@ const BLACK: Palette = {
 function renderGlyph(type: PieceSymbol, fill: string, p: Palette, isBlack: boolean): React.ReactNode {
   const base = {
     stroke: p.stroke,
-    strokeWidth: 1.5,
+    strokeWidth: p.width ?? 1.5,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   };
@@ -217,11 +220,22 @@ function renderGlyph(type: PieceSymbol, fill: string, p: Palette, isBlack: boole
 }
 
 /** Bundled vector piece (also used for figurines and captured-piece rows). */
-const BundledPiece: React.FC<ChessPieceProps> = ({ color, type, className, figurine }) => {
+const BundledPiece: React.FC<ChessPieceProps> = ({ color, type, className, figurine, outline }) => {
   const uid = useId().replace(/:/g, '');
   const isBlack = color === 'b';
   const palette = isBlack ? BLACK : WHITE;
 
+  if (figurine && outline) {
+    // Filled with the panel's own colour, so the lines behind each part stay hidden.
+    const line: Palette = {
+      top: 'none', bottom: 'none', stroke: 'currentColor', detail: 'currentColor', highlight: 'transparent', width: 2.7,
+    };
+    return (
+      <svg viewBox="0 0 45 45" className={className} width="100%" height="100%" aria-hidden="true">
+        {renderGlyph(type, 'var(--or-figurine-fill, #262421)', line, false)}
+      </svg>
+    );
+  }
   if (figurine) {
     const flat: Palette = {
       top: 'currentColor',
@@ -270,6 +284,7 @@ export const PIECE_NAMES: Record<PieceSymbol, string> = {
 export const ChessPiece: React.FC<ChessPieceProps> = (props) => {
   const liveBase = useContext(PieceSetContext);
   const [failedBase, setFailedBase] = useState<string | null>(null);
+  if (props.figurine && props.outline) return <BundledPiece {...props} />;
   if (props.figurine) return <FlatPiece type={props.type} className={props.className} />;
   if (liveBase && liveBase !== failedBase && !props.forceBundled) {
     return (
@@ -287,9 +302,9 @@ export const ChessPiece: React.FC<ChessPieceProps> = (props) => {
 };
 
 /** Inline figurine for SAN text, e.g. ♘f3 rendered as a crisp vector glyph. */
-export const Figurine: React.FC<{ type: PieceSymbol }> = ({ type }) => (
+export const Figurine: React.FC<{ type: PieceSymbol; outline?: boolean }> = ({ type, outline }) => (
   <span className="or-figurine" aria-label={PIECE_NAMES[type]}>
-    <FlatPiece type={type} />
+    {outline ? <BundledPiece color="b" type={type} figurine outline /> : <FlatPiece type={type} />}
   </span>
 );
 
@@ -322,14 +337,14 @@ export function splitSanForFigurine(san: string): {
 }
 
 /** SAN with figurines — the standard way Chess.com shows moves in lists. */
-export const FigurineSan: React.FC<{ san: string }> = ({ san }) => {
+export const FigurineSan: React.FC<{ san: string; outline?: boolean }> = ({ san, outline }) => {
   if (san.startsWith('O-O')) return <span className="or-san">{san}</span>;
   const { piece, rest, promo, suffix } = splitSanForFigurine(san);
   return (
     <span className="or-san">
-      {piece && <Figurine type={piece} />}
+      {piece && <Figurine type={piece} outline={outline} />}
       {rest}
-      {promo && <Figurine type={promo} />}
+      {promo && <Figurine type={promo} outline={outline} />}
       {suffix}
     </span>
   );

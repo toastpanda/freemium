@@ -1,9 +1,6 @@
 import type { EvalScore, MoveClassification } from '@/shared/types';
-import {
-  evalToPlayerWinPercent,
-  isLosingMateFor,
-  isWinningMateFor,
-} from './win-probability';
+import { expectedPoints, generosity } from './expected-points';
+import { isLosingMateFor, isWinningMateFor } from './win-probability';
 
 export interface ClassifyMoveInput {
   ply: number;
@@ -19,10 +16,14 @@ export interface ClassifyMoveInput {
   /** Takes back on the square where the opponent just captured. */
   isRecapture?: boolean;
   isCheckmate?: boolean;
+  /** The mover's rating: the same slip costs a strong player more. */
+  rating?: number;
+  /** Sets a problem (sacrifice or threat) that the best move doesn't; only asked when it matters. */
+  isTrickyIdea?: () => boolean;
 }
 
 /**
- * Classifies a single chess move into one of the 10 Chess.com Game Review categories.
+ * Classifies a single chess move into one of Chess.com's Game Review categories.
  */
 export function classifyMove(input: ClassifyMoveInput): MoveClassification {
   const {
@@ -38,16 +39,19 @@ export function classifyMove(input: ClassifyMoveInput): MoveClassification {
     isSacrifice,
     isRecapture = false,
     isCheckmate = false,
+    rating,
+    isTrickyIdea,
   } = input;
+  const kind = generosity(rating);
 
   // Mate ends the game: nothing beats it, and spotting it is no more than Best.
   if (isCheckmate) return 'best';
 
-  const winBefore = evalToPlayerWinPercent(evalBefore, color);
-  const winAfter = evalToPlayerWinPercent(evalAfter, color);
+  const winBefore = expectedPoints(evalBefore, color, rating);
+  const winAfter = expectedPoints(evalAfter, color, rating);
   const winLoss = Math.max(0, winBefore - winAfter);
   const secondBestWin = secondBestScore
-    ? evalToPlayerWinPercent(secondBestScore, color)
+    ? expectedPoints(secondBestScore, color, rating)
     : undefined;
   const gapToSecond = secondBestWin !== undefined ? winBefore - secondBestWin : 0;
   // How well the mover stood without finding this move.
@@ -82,12 +86,12 @@ export function classifyMove(input: ClassifyMoveInput): MoveClassification {
   //    and you weren't completely winning anyway without finding it.
   if (
     isSacrifice &&
-    winLoss <= 2.5 &&
-    winOtherwise <= 90 &&
+    winLoss <= 2.5 + 2.5 * kind &&
+    winOtherwise <= 90 + 5 * kind &&
     winBefore >= 20 &&
     winAfter >= 45 &&
     !missedForcedMate &&
-    (isTopMove || gapToSecond >= 4)
+    (isTopMove || kind > 0.4 || gapToSecond >= 4)
   ) {
     return 'brilliant';
   }
@@ -96,10 +100,10 @@ export function classifyMove(input: ClassifyMoveInput): MoveClassification {
   //    choosing between two crushing moves.
   if (
     !isRecapture &&
-    winOtherwise <= 85 &&
+    winOtherwise <= 85 + 3 * kind &&
     winLoss <= 1.5 &&
     (isTopMove || winLoss <= 0.5) &&
-    gapToSecond >= 12 &&
+    gapToSecond >= 12 - 2 * kind &&
     winAfter >= 40
   ) {
     return 'great';
@@ -114,16 +118,13 @@ export function classifyMove(input: ClassifyMoveInput): MoveClassification {
     return 'miss';
   }
 
-  // 6. Standard accuracy tiers (strict Chess.com V2: only engine #1 earns Best)
-  if (isTopMove && winLoss <= 1.5) {
-    if (winBefore <= 6 && !isWinningMateFor(evalAfter, color)) {
-      return 'good';
-    }
-    if (winBefore >= 96 && !isWinningMateFor(evalAfter, color) && gapToSecond < 1.0) {
-      return 'excellent';
-    }
-    return 'best';
+  // 6. Tricky: not the strongest, but a sacrifice or a threat that's hard to answer.
+  if (!isTopMove && winLoss > 2 && winLoss <= 10 && winAfter >= 30 && winOtherwise <= 95 && isTrickyIdea?.()) {
+    return 'tricky';
   }
+
+  // 7. The published cutoffs on expected points lost. Only the engine's first choice is Best.
+  if (isTopMove) return 'best';
   if (winLoss <= 2.0) {
     return 'excellent';
   }

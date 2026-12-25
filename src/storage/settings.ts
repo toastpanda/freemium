@@ -16,14 +16,20 @@ function pageStorage(): Storage {
 /** After the extension is reloaded or updated, pages opened before that are cut off from it. */
 const STALE = 'Not saved: Freemium was updated. Refresh this page, then try again.';
 
-/** Settings of the AI coach, which was removed in rev 4. The key must not stay behind. */
-const REMOVED = ['openRouterEnabled', 'openRouterApiKey', 'openRouterModel'];
+/** Settings that no longer exist. The AI coach's key (removed in rev 4) must not stay behind. */
+const REMOVED = ['openRouterEnabled', 'openRouterApiKey', 'openRouterModel', 'showBestMoveArrow'];
 
-/** Before rev 2 the default volume was 70%, about half as loud as Chess.com itself. */
+/** Carries older saved settings over to the current ones. */
 export function migrate(saved: Partial<OpenReviewSettings> | undefined): OpenReviewSettings {
   const merged = { ...DEFAULT_SETTINGS, ...saved, settingsRev: DEFAULT_SETTINGS.settingsRev };
+  // Before rev 2 the default volume was 70%, about half as loud as Chess.com itself.
   if (saved && (saved.settingsRev ?? 1) < 2 && saved.soundVolume === 0.7) {
     merged.soundVolume = DEFAULT_SETTINGS.soundVolume;
+  }
+  if (saved && (saved.settingsRev ?? 1) < 5) {
+    // The review now opens with Chess.com's own default coach, and arrows became a choice of four.
+    if (saved.coach === 'knight') merged.coach = DEFAULT_SETTINGS.coach;
+    if ((saved as { showBestMoveArrow?: boolean }).showBestMoveArrow === false) merged.reviewArrows = 'off';
   }
   for (const key of REMOVED) delete (merged as unknown as Record<string, unknown>)[key];
   return merged;

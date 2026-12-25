@@ -25,8 +25,10 @@ interface StoredReviewRecord {
  *     cautious Game Rating credit for playing above your rating.
  * v7: repeatable node-limited search, smooth decided-position curve, real exchange evaluation for
  *     sacrifices, richer coach text, larger opening book.
+ * v8: move labels follow the player's rating, Tricky moves, report card by area, takeaways,
+ *     refitted accuracy and Game Rating, shorter coach text.
  */
-const ANALYSIS_VERSION = 7;
+const ANALYSIS_VERSION = 9;
 
 function makeRecordId(gameKey: string, depth: number, engineTag = 'lite'): string {
   return `${gameKey}@d${depth}@${engineTag}@v${ANALYSIS_VERSION}`;

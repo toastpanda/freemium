@@ -18,6 +18,8 @@ describe('exportAnnotatedPgn', () => {
       blackEstimatedRating: 1100,
       counts: { w: createEmptyClassificationCounts(), b: createEmptyClassificationCounts() },
       phases: [],
+      reportCard: [],
+      takeaways: [],
       localSummary: 'Summary',
       game: {
         id: '123',

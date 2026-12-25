@@ -1,6 +1,6 @@
 {
   "name": "freemium-chess-com",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Free Game Review, puzzles, insights and openings right inside Chess.com, with no upgrade popups.",
   "type": "module",

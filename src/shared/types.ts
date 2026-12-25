@@ -3,6 +3,7 @@ export type PieceColor = 'w' | 'b';
 export type MoveClassification =
   | 'brilliant'
   | 'great'
+  | 'tricky'
   | 'best'
   | 'excellent'
   | 'good'
@@ -141,6 +142,8 @@ export interface MoveReview {
   motifs: TacticalMotif[];
   localCoachHeadline: string;
   localCoachComment: string;
+  /** The engine's best answers to this move (UCI), for the coach's arrows and Explain. */
+  replyUci?: string[];
   clock?: string;
 }
 
@@ -152,6 +155,25 @@ export interface PhaseGrade {
   blackGrade: MoveClassification | null;
   startPly: number;
   endPly: number;
+}
+
+/** The report card's lines, in Chess.com's order. */
+export type ReportCardArea = 'opening' | 'tactics' | 'strategy' | 'endgame';
+
+export interface ReportCardRow {
+  area: ReportCardArea;
+  whiteGrade: MoveClassification | null;
+  blackGrade: MoveClassification | null;
+}
+
+/** One lesson from the game, with the move that shows it. */
+export interface Takeaway {
+  area: ReportCardArea;
+  /** Names it in the list under the moves. */
+  title: string;
+  /** What the coach says about it. */
+  text: string;
+  ply: number;
 }
 
 export type ClassificationCounts = Record<MoveClassification, number>;
@@ -174,12 +196,16 @@ export interface GameReviewReport {
     b: ClassificationCounts;
   };
   phases: PhaseGrade[];
+  reportCard: ReportCardRow[];
+  takeaways: Takeaway[];
   localSummary: string;
 }
 
 export type EngineVariantPreference = 'auto' | 'full' | 'lite';
 export type RemoteEnginePreset = 'custom' | 'stockfish-online' | 'chess-api';
 export type AutoPlaySpeed = 'smart' | 'fast' | 'steady';
+export type ReviewArrows = 'coach' | 'best' | 'both' | 'off';
+export type LineDelay = 500 | 1000 | 1500 | 2000 | 3000;
 
 export interface RemoteEngineConfig {
   enabled: boolean;
@@ -206,7 +232,8 @@ export interface VariationStep {
 export interface VariationState {
   anchorPly: number;
   baseFen: string;
-  source: 'user' | 'best-line';
+  /** 'explain' is the coach showing what a move leads to. */
+  source: 'user' | 'best-line' | 'explain';
   steps: VariationStep[];
   /** -1 = standing at baseFen (e.g. before an error move to try alternatives), 0..steps.length-1 = after steps[cursor] */
   cursor: number;
@@ -226,10 +253,21 @@ export interface OpenReviewSettings {
   autoPlaySpeed: AutoPlaySpeed;
   autoOpenReview: boolean;
   showEvalBar: boolean;
-  showBestMoveArrow: boolean;
-  /** Show each move's remaining clock in the move list (off by default, like Chess.com). */
+  /** Which arrows the review draws (Chess.com's "Show Arrows"). */
+  reviewArrows: ReviewArrows;
+  /** Whose key moves are marked and stopped on. */
+  highlightFor: 'both' | 'me' | 'opponent';
+  /** The move rating on the board's own square. */
+  showBoardBadge: boolean;
+  /** Explain plays its line by itself, one move every `lineDelay` ms. */
+  autoplayLines: boolean;
+  lineDelay: LineDelay;
+  showCoachAvatar: boolean;
+  /** Skill points in the review. Progress is kept while this is off. */
+  skills: boolean;
+  /** Show the time spent on each move in the move list (off by default, like Chess.com). */
   showMoveTimes: boolean;
-  /** Coach shown in the review: 'knight' (animated mascot) or a Chess.com coach id. */
+  /** Coach shown in the review: a Chess.com coach id, or 'knight' (Freemium's own mascot). */
   coach: string;
   /** Master volume 0..1 for all Freemium sounds. */
   soundVolume: number;

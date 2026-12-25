@@ -13,6 +13,9 @@ export interface ClassificationBadgeProps {
  * and identical on every OS from 14 px move-list icons to 40 px board badges.
  */
 
+const STAR = 'M16 6.6l2.85 5.85 6.4.9-4.65 4.5 1.1 6.38L16 21.2l-5.7 3.03 1.1-6.38-4.65-4.5 6.4-.9z';
+export const SKILL_GOLD = '#e3aa24';
+
 function Exclaim({ cx, scale = 1 }: { cx: number; scale?: number }) {
   return (
     <g transform={`translate(${cx} 16) scale(${scale}) translate(${-cx} -16)`}>
@@ -49,10 +52,15 @@ function Glyph({ classification }: { classification: MoveClassification }) {
       );
     case 'great':
       return <Exclaim cx={16} />;
-    case 'best':
+    case 'tricky':
       return (
-        <path d="M16 6.6l2.85 5.85 6.4.9-4.65 4.5 1.1 6.38L16 21.2l-5.7 3.03 1.1-6.38-4.65-4.5 6.4-.9z" />
+        <>
+          <Exclaim cx={10.8} scale={0.9} />
+          <Question cx={20} scale={0.9} />
+        </>
       );
+    case 'best':
+      return <path d={STAR} />;
     case 'excellent':
       return (
         <g>
@@ -137,6 +145,17 @@ export const ClassificationBadge: React.FC<ClassificationBadgeProps> = ({
     </svg>
   );
 };
+
+/** A move that gives a Skill point: Chess.com's gold star. */
+export const SkillBadge: React.FC<{ size?: number; className?: string }> = ({ size = 22, className }) => (
+  <svg viewBox="0 0 32 32" width={size} height={size} className={className} role="img" aria-label="Skill point" style={{ flexShrink: 0, display: 'block' }}>
+    <circle cx="16" cy="16.6" r="15.2" fill="rgba(0,0,0,0.22)" />
+    <circle cx="16" cy="16" r="15" fill={SKILL_GOLD} />
+    <path d="M3.2 13.5A13 13 0 0 1 28.8 13.5 15 9 0 0 0 3.2 13.5z" fill="rgba(255,255,255,0.14)" />
+    <path fill="rgba(0,0,0,0.2)" transform="translate(0 0.9)" d={STAR} />
+    <path fill="#ffffff" d={STAR} />
+  </svg>
+);
 
 /** Puzzle verdict: a green tick or a red cross in a circle. */
 export const VerdictIcon: React.FC<{ kind: 'correct' | 'incorrect'; size?: number; className?: string }> = ({

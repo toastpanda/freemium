@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Freemium for Chess.com",
   "short_name": "Freemium",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Free Game Review, puzzles, insights and openings right inside Chess.com, with no ads or upgrade popups.",
   "permissions": ["storage", "offscreen", "activeTab", "declarativeNetRequest"],
   "declarative_net_request": {

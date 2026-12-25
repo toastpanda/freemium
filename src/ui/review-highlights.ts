@@ -1,15 +1,15 @@
-import type { MoveClassification, MoveReview, TacticalMotifKind } from '@/shared/types';
+import type { MoveClassification, MoveReview, PieceColor, TacticalMotifKind } from '@/shared/types';
 
 /*
  * One set of marked moves drives everything: the move list puts an icon on them, the graph a dot,
  * and Next and K / Shift+K stop on them. `highlightedPlies` is that set.
  */
 
-/** The big moments among the marked moves: their text is coloured and their graph dot is larger. */
+/** Always marked. An inaccuracy isn't a key move on Chess.com, so Next passes it by. */
 export const KEY_CLASSES = new Set<MoveClassification>([
   'brilliant',
   'great',
-  'inaccuracy',
+  'tricky',
   'mistake',
   'miss',
   'blunder',
@@ -37,11 +37,9 @@ export function isBasicMove(m: MoveReview, prev: MoveReview | undefined): boolea
   return !!prev && prev.san.includes('x') && m.san.includes('x') && prev.to === m.to;
 }
 
-const ERRORS = new Set<MoveClassification>(['inaccuracy', 'mistake', 'miss', 'blunder']);
-/** A routine move is marked when it answers an opponent error of at least this size… */
-const PUNISHED_ERROR_LOSS = 5;
-/** …or was clearly the only good move: the next-best option was this much worse. */
-const ONLY_MOVE_GAP: Partial<Record<MoveClassification, number>> = { best: 8, excellent: 12 };
+const ERRORS = new Set<MoveClassification>(['mistake', 'miss', 'blunder']);
+/** A best move is marked when the next-best option was this much worse, and it lands a tactic. */
+const ONLY_MOVE_GAP = 10;
 
 /** Motifs that make a best move a tactic worth stopping on (a plain check or castling isn't). */
 const TACTICS = new Set<TacticalMotifKind>([
@@ -54,25 +52,18 @@ const TACTICS = new Set<TacticalMotifKind>([
   'double_check',
   'trapped_piece',
   'removes_defender',
-  'free_capture',
-  'promotion',
 ]);
 
 /**
- * Whether a move mattered enough to be marked. Like Chess.com, quiet best/excellent/good moves
- * stay plain; the ones that punish an error, find the only move or land a tactic are marked,
- * along with every inaccuracy and worse. (About a third of all moves.)
+ * Whether a move mattered enough to be marked. Like Chess.com, that's nearly always one of the key
+ * classes. A best move joins them now and then: when it was the one move that landed a tactic.
  */
 function hasImpact(m: MoveReview, prev: MoveReview | undefined): boolean {
   const cls = m.classification;
   if (KEY_CLASSES.has(cls)) return true;
-  if (!ROUTINE.has(cls) || isBasicMove(m, prev)) return false;
-  if (prev && ERRORS.has(prev.classification) && prev.winPercentLoss >= PUNISHED_ERROR_LOSS) return true;
-  const gap = ONLY_MOVE_GAP[cls];
-  if (gap !== undefined && m.secondBestWinPercent !== undefined && m.winPercentBefore - m.secondBestWinPercent >= gap) {
-    return true;
-  }
-  return cls === 'best' && (m.motifs ?? []).some((x) => TACTICS.has(x.kind));
+  if (cls !== 'best' || isBasicMove(m, prev) || !(m.motifs ?? []).some((x) => TACTICS.has(x.kind))) return false;
+  if (prev && ERRORS.has(prev.classification)) return true;
+  return m.secondBestWinPercent !== undefined && m.winPercentBefore - m.secondBestWinPercent >= ONLY_MOVE_GAP;
 }
 
 /** Whether the move list shows this move's classification icon. */
@@ -83,15 +74,28 @@ export function isBadgedMove(moves: MoveReview[], index: number, bookPly = lastB
   return hasImpact(m, moves[index - 1]);
 }
 
+export interface HighlightOptions {
+  /** Only this player's moves ("Highlight Key Moves For"). The last book move always counts. */
+  only?: PieceColor;
+  /** Moves that give a Skill point are key moves too. */
+  skillPlies?: ReadonlySet<number>;
+}
+
 /** The marked moves (list icons, graph dots, Next, K / Shift+K), ascending. */
-export function highlightedPlies(moves: MoveReview[]): number[] {
+export function highlightedPlies(moves: MoveReview[], { only, skillPlies }: HighlightOptions = {}): number[] {
   const book = lastBookPly(moves);
-  return moves.filter((_, i) => isBadgedMove(moves, i, book)).map((m) => m.ply);
+  return moves
+    .filter((m, i) => {
+      if (skillPlies?.has(m.ply)) return true;
+      if (only && m.color !== only && m.classification !== 'book') return false;
+      return isBadgedMove(moves, i, book);
+    })
+    .map((m) => m.ply);
 }
 
 /** Where Next stops (it plays briskly through the unmarked moves before it): the next marked ply, else the end of the game. */
-export function nextHighlightedPly(moves: MoveReview[], currentPly: number): number {
-  return highlightedPlies(moves).find((p) => p > currentPly) ?? moves.length;
+export function nextHighlightedPly(moves: MoveReview[], currentPly: number, plies = highlightedPlies(moves)): number {
+  return plies.find((p) => p > currentPly) ?? moves.length;
 }
 
 /** Half-moves played before `fen` (0 at the standard start). */

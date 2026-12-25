@@ -1,59 +1,43 @@
-import { clamp } from './win-probability';
+import type { EvalScore, PieceColor } from '@/shared/types';
+import { clamp, isLosingMateFor, isWinningMateFor } from './win-probability';
 
-/**
- * Converts a single move's winning-percentage loss into a CAPS-style move accuracy in [0, 100].
- * The 0.04354 decay is the best match to Chess.com's own accuracies over 157 public games
- * (docs/PLAN.md §3.2). A steeper 0.0485 was tried and read ~1.6 points low on average, which also
- * dragged every Game Rating below the player's real rating.
+/*
+ * Accuracy, fitted to Chess.com's own numbers: 240 public games (480 player-games, ratings 100 to
+ * 3300) whose accuracies Chess.com publishes in its API. On games left out of the fit the result is
+ * 3.1 points off on average.
  */
-export function computeMoveAccuracy(winPercentLoss: number): number {
-  const loss = Math.max(0, winPercentLoss);
-  const raw = 103.1668 * Math.exp(-0.04354 * loss) - 3.1669;
-  return clamp(Math.round(raw * 10) / 10, 0, 100);
+
+/** Win curve used for accuracy, per centipawn: a touch flatter for stronger players. */
+const SLOPE = 0.00341;
+const SLOPE_PER_1000 = -0.00028;
+const MAX_CP = 2000;
+/** Losses smaller than this are engine noise. */
+const NOISE = 0.9;
+const DECAY = 0.1173;
+/** Letting in a forced mate, or letting one go, costs more than the chances lost. */
+const ALLOWED_MATE = 0.298;
+const LOST_MATE = 0.311;
+/** Bad moves weigh far more than good ones: the mean of the moves is a power mean. */
+const POWER = 0.4283;
+const SPREAD = 1.0255;
+
+/** How good one move was, 0 to 100. Scores are from White's side. */
+export function computeMoveAccuracy(before: EvalScore, after: EvalScore, color: PieceColor, rating = 1500): number {
+  const slope = SLOPE + (SLOPE_PER_1000 * (clamp(rating, 100, 3000) - 1500)) / 1000;
+  const chances = (score: EvalScore) => {
+    const white = score.type === 'mate' ? Math.sign(score.value) * MAX_CP : clamp(score.value, -MAX_CP, MAX_CP);
+    return 100 / (1 + Math.exp(-slope * (color === 'w' ? white : -white)));
+  };
+  let kept = Math.exp(-DECAY * Math.max(0, chances(before) - chances(after) - NOISE));
+  if (isLosingMateFor(after, color) && !isLosingMateFor(before, color)) kept *= ALLOWED_MATE;
+  if (isWinningMateFor(before, color) && !isWinningMateFor(after, color)) kept *= LOST_MATE;
+  return 100 * kept;
 }
 
-/**
- * Aggregates per-move accuracies for a player using a blend of volatility-weighted mean
- * and harmonic mean, closely matching Chess.com/Lichess CAPS2 behavior.
- * Already-decided garbage-time moves (<=4% or >=96% win chance with >=95 accuracy) are
- * down-weighted so trivial cleanup moves do not inflate the final percentage.
- */
-export function computeGameAccuracy(moveAccuracies: number[], winPercents: number[]): number {
+/** Accuracy over a set of moves, 0 to 100 with one decimal. */
+export function computeGameAccuracy(moveAccuracies: number[]): number {
   if (moveAccuracies.length === 0) return 0;
-  if (moveAccuracies.length === 1) return clamp(Math.round(moveAccuracies[0] * 10) / 10, 0, 100);
-
-  const windowSize = clamp(Math.floor(moveAccuracies.length / 10), 2, 8);
-  let weightedSum = 0;
-  let totalWeight = 0;
-  let harmonicDenom = 0;
-  let harmonicWeightSum = 0;
-
-  for (let i = 0; i < moveAccuracies.length; i++) {
-    const start = Math.max(0, i - Math.floor(windowSize / 2));
-    const end = Math.min(winPercents.length, start + windowSize);
-    const slice = winPercents.slice(start, end);
-
-    let stdDev = 0;
-    if (slice.length > 1) {
-      const mean = slice.reduce((acc, v) => acc + v, 0) / slice.length;
-      const variance = slice.reduce((acc, v) => acc + (v - mean) ** 2, 0) / slice.length;
-      stdDev = Math.sqrt(variance);
-    }
-
-    const acc = clamp(moveAccuracies[i], 0.1, 100);
-    const winBefore = winPercents[i] ?? 50;
-    const isGarbageTime = (winBefore <= 4 || winBefore >= 96) && acc >= 95;
-    const weight = isGarbageTime ? 0.25 : clamp(stdDev, 0.5, 12);
-
-    weightedSum += acc * weight;
-    totalWeight += weight;
-    const hWeight = isGarbageTime ? 0.25 : 1;
-    harmonicDenom += hWeight / Math.max(acc, 5);
-    harmonicWeightSum += hWeight;
-  }
-
-  const volatilityWeightedMean = totalWeight > 0 ? weightedSum / totalWeight : 0;
-  const harmonicMean = harmonicWeightSum / Math.max(harmonicDenom, 1e-6);
-  const blended = (volatilityWeightedMean + harmonicMean) / 2;
-  return clamp(Math.round(blended * 10) / 10, 0, 100);
+  const sum = moveAccuracies.reduce((acc, a) => acc + Math.max(a / 100, 0.001) ** POWER, 0);
+  const mean = (sum / moveAccuracies.length) ** (1 / POWER);
+  return clamp(Math.round(1000 * (1 - SPREAD * (1 - mean))) / 10, 0, 100);
 }

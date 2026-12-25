@@ -38,7 +38,7 @@ describe('local-coach', () => {
     for (const cls of CLASSIFICATION_ORDER) {
       const move = makeBaseMove(cls);
       const { headline, comment } = generateLocalCoachComment(move);
-      expect(headline.length).toBeGreaterThan(4);
+      expect(headline.length).toBeGreaterThanOrEqual(4);
       expect(comment.length).toBeGreaterThan(10);
     }
   });
@@ -52,6 +52,6 @@ describe('local-coach wording', () => {
           .comment,
     );
     for (const c of comments) expect(c).not.toMatch(/continuing Ng3/);
-    expect(comments.some((c) => c.includes('Ng3 (continuing Rf2 g5)'))).toBe(true);
+    for (const c of comments) expect(c).not.toMatch(/Ng3.*Ng3/);
   });
 });

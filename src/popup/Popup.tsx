@@ -15,7 +15,7 @@ import { Icon } from '@/ui/components/Icons';
 const SHOW_PLAYGROUND = import.meta.env.VITE_OPENREVIEW_STORE !== '1';
 
 const VERSION =
-  typeof chrome !== 'undefined' && chrome.runtime?.getManifest ? chrome.runtime.getManifest().version : '0.5.0';
+  typeof chrome !== 'undefined' && chrome.runtime?.getManifest ? chrome.runtime.getManifest().version : '0.6.0';
 
 const ROW_BUTTON: React.CSSProperties = {
   display: 'flex',

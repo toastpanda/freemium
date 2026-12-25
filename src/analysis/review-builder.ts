@@ -16,21 +16,12 @@ import { isBookPosition, lookupOpeningByFen } from './eco-book';
 import { detectMovePhases, segmentGamePhases } from './phases';
 import { estimateGameRating } from './rating-estimator';
 import { reconcileEvals } from './reconcile';
+import { buildReportCard } from './report-card';
+import { buildTakeaways } from './takeaways';
 import { detectTacticalMotifs, isPieceSacrifice } from './tactics';
 import { gameOverLabel } from './terminal';
-import { evalToPlayerFlatPercent, evalToPlayerWinPercent } from './win-probability';
-
-/**
- * How decided a position is, 0 (contested) to 1 (won or lost), from the mover's win %. It ramps up
- * between 20% and 5% (and 80% and 95%), so nothing jumps when a game crosses a threshold.
- */
-export function decidedness(winPercent: number): number {
-  const edge = Math.min(winPercent, 100 - winPercent);
-  const t = Math.min(1, Math.max(0, (DECIDED_FROM - edge) / (DECIDED_FROM - DECIDED_FULL)));
-  return t * t * (3 - 2 * t);
-}
-const DECIDED_FROM = 20;
-const DECIDED_FULL = 5;
+import { isTrickyIdea } from './tricky';
+import { evalToPlayerWinPercent } from './win-probability';
 
 /**
  * Extracts all FEN positions (start position + after each ply) from a PGN string.
@@ -191,15 +182,7 @@ export function buildGameReview(
     const winPercentBefore = evalToPlayerWinPercent(evalBefore, color);
     const winPercentAfter = evalToPlayerWinPercent(evalAfter, color);
     const winPercentLoss = Math.max(0, winPercentBefore - winPercentAfter);
-    // In a decided position the normal curve barely moves, so also measure the move on the
-    // flatter curve (accuracy only; classification keeps the standard win-% loss).
-    const flatLoss = Math.max(
-      0,
-      evalToPlayerFlatPercent(evalBefore, color) - evalToPlayerFlatPercent(evalAfter, color),
-    );
-    const accuracy = computeMoveAccuracy(
-      Math.max(winPercentLoss, flatLoss * decidedness(winPercentBefore)),
-    );
+    const accuracy = computeMoveAccuracy(evalBefore, evalAfter, color, (color === 'w' ? game.white : game.black).rating);
 
     const chessBefore = new Chess(fenBefore);
     const chessAfter = new Chess(fenAfter);
@@ -213,6 +196,9 @@ export function buildGameReview(
         : convertUciLineToSan(fenBefore, bestLineUci, 8);
     const bestMoveSan = bestLineSan[0] ?? moveObj.san;
 
+    const isRecapture = Boolean(
+      moveObj.captured && i > 0 && verboseMoves[i - 1].captured && verboseMoves[i - 1].to === moveObj.to,
+    );
     const classification = classifyMove({
       ply,
       color,
@@ -224,10 +210,11 @@ export function buildGameReview(
       legalMoveCount,
       inBook,
       isSacrifice: sacrificeFlag,
-      isRecapture: Boolean(
-        moveObj.captured && i > 0 && verboseMoves[i - 1].captured && verboseMoves[i - 1].to === moveObj.to,
-      ),
+      isRecapture,
       isCheckmate,
+      rating: (color === 'w' ? game.white : game.black).rating,
+      isTrickyIdea: () =>
+        isTrickyIdea({ before: chessBefore, after: chessAfter, move: moveObj, bestMoveUci, isRecapture }),
     });
 
     counts[color][classification]++;
@@ -271,11 +258,13 @@ export function buildGameReview(
       opening: item.opening,
       phase: phasesByPly[i] ?? 'middlegame',
       motifs,
+      replyUci: rawEvals[i + 1]?.lines[0]?.pvUci.slice(0, 6),
       clock: game.clocks?.[i] ?? clockMatches[i],
     };
 
     const { headline, comment } = generateLocalCoachComment(partialMove, {
       replyUci: rawEvals[i + 1]?.lines[0]?.pvUci,
+      userColor: game.userColor,
       previous:
         i > 0 ? { to: verboseMoves[i - 1].to, captured: Boolean(verboseMoves[i - 1].captured) } : undefined,
     });
@@ -289,40 +278,17 @@ export function buildGameReview(
   const whiteMoves = reviewMoves.filter((m) => m.color === 'w');
   const blackMoves = reviewMoves.filter((m) => m.color === 'b');
 
-  // Opening-book moves are left out of accuracy. Against chess.com's own accuracies for 157 public
-  // games this was the one change that helped on both train and held-out games (a small gain,
-  // ~0.1 points mean error); see docs/PLAN.md §3.2.
-  // With fewer than 5 moves left, one move would decide the whole score, so very short games
-  // keep their book moves.
-  const accuracyMoves = (moves: MoveReview[]) => {
-    const played = moves.filter((m) => m.classification !== 'book');
-    return played.length >= 5 ? played : moves;
-  };
-  const whiteScored = accuracyMoves(whiteMoves);
-  const blackScored = accuracyMoves(blackMoves);
-  const whiteAccuracy = computeGameAccuracy(
-    whiteScored.map((m) => m.accuracy),
-    whiteScored.map((m) => m.winPercentBefore),
-  );
-  const blackAccuracy = computeGameAccuracy(
-    blackScored.map((m) => m.accuracy),
-    blackScored.map((m) => m.winPercentBefore),
-  );
+  const whiteAccuracy = computeGameAccuracy(whiteMoves.map((m) => m.accuracy));
+  const blackAccuracy = computeGameAccuracy(blackMoves.map((m) => m.accuracy));
 
   const whiteEstimatedRating = estimateGameRating(whiteAccuracy, {
     playerRating: game.white.rating,
     opponentRating: game.black.rating,
-    blunders: counts.w.blunder,
-    mistakes: counts.w.mistake,
-    misses: counts.w.miss,
     moveCount: whiteMoves.length,
   });
   const blackEstimatedRating = estimateGameRating(blackAccuracy, {
     playerRating: game.black.rating,
     opponentRating: game.white.rating,
-    blunders: counts.b.blunder,
-    mistakes: counts.b.mistake,
-    misses: counts.b.miss,
     moveCount: blackMoves.length,
   });
 
@@ -344,6 +310,8 @@ export function buildGameReview(
     engineVariant: options?.engineVariant,
     counts,
     phases,
+    reportCard: buildReportCard(reviewMoves),
+    takeaways: buildTakeaways(reviewMoves, game.userColor),
   };
 
   return {

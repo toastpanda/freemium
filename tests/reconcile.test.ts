@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { reconcileEvals } from '@/analysis/reconcile';
-import { decidedness } from '@/analysis/review-builder';
 import type { EvalScore, PositionEval } from '@/shared/types';
 
 const W = '4k3/8/8/8/8/8/8/4K2R w K - 0 1';
@@ -37,19 +36,5 @@ describe('reconcileEvals', () => {
     expect(reconcileEvals(agree, ['h1g1'])[0]).toBe(agree[0]);
     const cloud = [ev(W, [['h1g1', cp(300)]], 'lichess-cloud'), ev(B, [['e8e7', cp(0)]])];
     expect(reconcileEvals(cloud, ['h1g1'])[0]).toBe(cloud[0]);
-  });
-});
-
-describe('decidedness', () => {
-  it('fades in smoothly, with no jump, and treats both sides alike', () => {
-    expect(decidedness(50)).toBe(0);
-    expect(decidedness(80)).toBe(0);
-    expect(decidedness(96)).toBe(1);
-    for (let w = 50; w < 100; w += 0.5) {
-      const step = decidedness(w + 0.5) - decidedness(w);
-      expect(step).toBeGreaterThanOrEqual(0);
-      expect(step).toBeLessThan(0.08);
-      expect(decidedness(100 - w)).toBeCloseTo(decidedness(w));
-    }
   });
 });

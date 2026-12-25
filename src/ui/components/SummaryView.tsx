@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CLASSIFICATION_META } from '@/shared/constants';
-import type { GameReviewReport, MoveClassification, PieceColor, PlayerInfo } from '@/shared/types';
-import { ClassificationBadge } from '@/ui/assets/badges';
-import { CoachBubble } from './CoachBubble';
+import type { GameReviewReport, MoveClassification, PieceColor, PlayerInfo, ReportCardArea } from '@/shared/types';
+import { ClassificationBadge, SkillBadge } from '@/ui/assets/badges';
+import { CoachSays } from './CoachBubble';
 import { EvalGraph, type EvalGraphPoint } from './EvalGraph';
 import { Icon } from './Icons';
 
@@ -10,22 +10,28 @@ export interface SummaryViewProps {
   report: GameReviewReport;
   evalPoints: EvalGraphPoint[];
   currentPly: number;
+  /** Skill points still to collect in this game, or null when it has none to give. */
+  skillPoints: number | null;
+  showAvatar: boolean;
+  onChooseCoach: () => void;
   onSelectPly: (ply: number, scrubbing?: boolean) => void;
   onScrub?: (ply: number) => void;
   /** Jumps to the next move of this classification (optionally only one colour), cycling. */
   onJumpToClassification: (classification: MoveClassification, color?: PieceColor) => void;
 }
 
-const PHASE_LABELS: Record<'opening' | 'middlegame' | 'endgame', string> = {
+const AREA_LABELS: Record<ReportCardArea, string> = {
   opening: 'Opening',
-  middlegame: 'Middlegame',
+  tactics: 'Tactics',
+  strategy: 'Strategy',
   endgame: 'Endgame',
 };
 
-/** Chess.com's report order (Book now sits right under Great). */
+/** Chess.com's report order. */
 export const SUMMARY_ORDER: MoveClassification[] = [
   'brilliant',
   'great',
+  'tricky',
   'book',
   'best',
   'excellent',
@@ -35,6 +41,14 @@ export const SUMMARY_ORDER: MoveClassification[] = [
   'miss',
   'blunder',
 ];
+
+const POSITIVE: MoveClassification[] = SUMMARY_ORDER.slice(0, 7);
+
+/** Rows that stay when the table is folded: the three best kinds of good move, and the real errors. */
+export function foldedRows(count: (cls: MoveClassification) => number): Set<MoveClassification> {
+  const byUse = [...POSITIVE.filter((c) => count(c) > 0), ...POSITIVE.filter((c) => count(c) === 0)];
+  return new Set<MoveClassification>([...byUse.slice(0, 3), 'mistake', 'miss', 'blunder']);
+}
 
 export const SummaryAvatar: React.FC<{ player: PlayerInfo; winner?: boolean }> = ({ player, winner }) => (
   <div className="or-sum-player">
@@ -55,10 +69,23 @@ export const SummaryAvatar: React.FC<{ player: PlayerInfo; winner?: boolean }> =
   </div>
 );
 
-const animatedReports = new Set<number>();
+/** Label, White's value, the icon between the players, Black's value. */
+export const SummaryRow: React.FC<{
+  kind: string;
+  label: React.ReactNode;
+  white?: React.ReactNode;
+  icon?: React.ReactNode;
+  black?: React.ReactNode;
+}> = ({ kind, label, white, icon, black }) => (
+  <div className={`or-sum-row is-${kind}`} role="row">
+    {typeof label === 'string' ? <span className="or-sum-label">{label}</span> : label}
+    <span className="or-sum-cell">{white}</span>
+    <span className="or-sum-cell">{black}</span>
+    {icon && <span className="or-sum-icon">{icon}</span>}
+  </div>
+);
 
-/** Rows shown when the table is collapsed. */
-const COLLAPSED_ROWS = new Set<MoveClassification>(['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder']);
+const introduced = new Set<number>();
 /** Chess.com opens the full table; the choice is remembered for the session. */
 let tableExpanded = true;
 
@@ -66,184 +93,129 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
   report,
   evalPoints,
   currentPly,
+  skillPoints,
+  showAvatar,
+  onChooseCoach,
   onSelectPly,
   onScrub,
   onJumpToClassification,
 }) => {
-  const [displayWhite, setDisplayWhite] = useState(report.whiteAccuracy);
-  const [displayBlack, setDisplayBlack] = useState(report.blackAccuracy);
+  const [first] = useState(() => !introduced.has(report.analyzedAt));
+  useEffect(() => {
+    introduced.add(report.analyzedAt);
+  }, [report.analyzedAt]);
+
   const [expanded, setExpanded] = useState(tableExpanded);
   const toggleExpanded = () => {
     tableExpanded = !expanded;
     setExpanded(tableExpanded);
   };
-
-  useEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || animatedReports.has(report.analyzedAt)) {
-      setDisplayWhite(report.whiteAccuracy);
-      setDisplayBlack(report.blackAccuracy);
-      return;
-    }
-    animatedReports.add(report.analyzedAt);
-    const start = performance.now();
-    const duration = 420;
-    let raf = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - (1 - t) ** 3;
-      setDisplayWhite(report.whiteAccuracy * eased);
-      setDisplayBlack(report.blackAccuracy * eased);
-      if (t < 1) raf = window.requestAnimationFrame(tick);
-    };
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
-  }, [report.analyzedAt, report.whiteAccuracy, report.blackAccuracy]);
+  const folded = useMemo(() => foldedRows((c) => report.counts.w[c] + report.counts.b[c]), [report]);
+  const grade = (cls: MoveClassification | null) =>
+    cls ? <ClassificationBadge classification={cls} size={24} /> : <span className="or-sum-none">–</span>;
 
   return (
     <div className="or-summary">
-      <CoachBubble
-        mode="summary"
-        summaryText={report.localSummary}
-      />
+      <CoachSays text={report.localSummary} typed={first} showAvatar={showAvatar} onChooseCoach={onChooseCoach} />
 
-      <EvalGraph points={evalPoints} currentPly={currentPly} onSelectPly={onSelectPly} onScrub={onScrub} />
+      <EvalGraph points={evalPoints} currentPly={-1} onSelectPly={onSelectPly} onScrub={onScrub} />
 
-      <div className="or-sum-grid" role="table" aria-label="Game review summary">
-        <div className="or-sum-row is-players" role="row">
-          <span className="or-sum-label">Players</span>
-          <span className="or-sum-cell is-w">
-            <SummaryAvatar player={report.game.white} winner={report.game.result === '1-0'} />
-          </span>
-          <span />
-          <span className="or-sum-cell is-b">
-            <SummaryAvatar player={report.game.black} winner={report.game.result === '0-1'} />
-          </span>
-        </div>
+      <div className="or-sum-table" role="table" aria-label="Game review summary">
+        <SummaryRow
+          kind="players"
+          label="Players"
+          white={<SummaryAvatar player={report.game.white} winner={report.game.result === '1-0'} />}
+          black={<SummaryAvatar player={report.game.black} winner={report.game.result === '0-1'} />}
+        />
+        <SummaryRow
+          kind="score"
+          label="Accuracy"
+          white={<span className="or-score-box is-white">{report.whiteAccuracy.toFixed(1)}</span>}
+          black={<span className="or-score-box is-black">{report.blackAccuracy.toFixed(1)}</span>}
+        />
 
-        <div className="or-sum-row is-accuracy" role="row">
-          <span className="or-sum-label">Accuracy</span>
-          <span className="or-sum-cell is-w">
-            <span className="or-score-box is-white">{displayWhite.toFixed(1)}</span>
-          </span>
-          <span />
-          <span className="or-sum-cell is-b">
-            <span className="or-score-box is-black">{displayBlack.toFixed(1)}</span>
-          </span>
-        </div>
+        {skillPoints !== null && (
+          <>
+            <hr className="or-sum-divider" />
+            <SummaryRow
+              kind="class"
+              label="Skills"
+              icon={<SkillBadge size={24} />}
+              {...{ [report.game.userColor === 'b' ? 'black' : 'white']: <span className="or-sum-skill">+{skillPoints}</span> }}
+            />
+          </>
+        )}
+        <hr className="or-sum-divider" />
 
-        <div className="or-sum-divider" />
-
-        {SUMMARY_ORDER.filter((cls) => expanded || COLLAPSED_ROWS.has(cls)).map((cls) => {
+        {SUMMARY_ORDER.map((cls) => {
           const meta = CLASSIFICATION_META[cls];
-          const wCount = report.counts.w[cls];
-          const bCount = report.counts.b[cls];
-          const any = wCount + bCount > 0;
+          const counts = { w: report.counts.w[cls], b: report.counts.b[cls] };
+          const any = counts.w + counts.b > 0;
+          const visible = expanded || folded.has(cls);
+          const count = (color: PieceColor) => (
+            <button
+              type="button"
+              className="or-sum-count"
+              style={{ color: meta.color }}
+              disabled={counts[color] === 0 || !visible}
+              onClick={() => onJumpToClassification(cls, color)}
+              title={counts[color] > 0 ? `Go to ${color === 'w' ? 'White' : 'Black'}’s next ${meta.label.toLowerCase()} move` : undefined}
+            >
+              {counts[color]}
+            </button>
+          );
           return (
-            <div key={cls} className={`or-sum-row is-class${any ? '' : ' is-empty'}`} role="row">
-              <button
-                type="button"
-                className="or-sum-label is-button"
-                disabled={!any}
-                onClick={() => onJumpToClassification(cls)}
-                title={any ? `Go to next ${meta.label.toLowerCase()} move` : undefined}
-              >
-                {meta.label}
-              </button>
-              <button
-                type="button"
-                className="or-sum-count"
-                style={{ color: meta.color }}
-                disabled={wCount === 0}
-                onClick={() => onJumpToClassification(cls, 'w')}
-                title={wCount > 0 ? `Cycle through White's ${meta.label.toLowerCase()} moves` : undefined}
-              >
-                {wCount}
-              </button>
-              <span className="or-sum-icon">
-                <ClassificationBadge classification={cls} size={28} />
-              </span>
-              <button
-                type="button"
-                className="or-sum-count"
-                style={{ color: meta.color }}
-                disabled={bCount === 0}
-                onClick={() => onJumpToClassification(cls, 'b')}
-                title={bCount > 0 ? `Cycle through Black's ${meta.label.toLowerCase()} moves` : undefined}
-              >
-                {bCount}
-              </button>
+            <div key={cls} className={`or-sum-fold${visible ? '' : ' is-folded'}`} aria-hidden={!visible}>
+              <div>
+                <SummaryRow
+                  kind="class"
+                  label={
+                    <button
+                      type="button"
+                      className="or-sum-label is-button"
+                      disabled={!any || !visible}
+                      onClick={() => onJumpToClassification(cls)}
+                    >
+                      {meta.label}
+                    </button>
+                  }
+                  white={count('w')}
+                  icon={<ClassificationBadge classification={cls} size={24} />}
+                  black={count('b')}
+                />
+              </div>
             </div>
           );
         })}
 
         <button
           type="button"
-          className="or-sum-expand"
+          className={`or-sum-expand${expanded ? ' is-open' : ''}`}
           aria-expanded={expanded}
           aria-label={expanded ? 'Show fewer move types' : 'Show all move types'}
-          title={expanded ? 'Show fewer' : 'Show all'}
           onClick={toggleExpanded}
         >
-          <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={22} />
+          <Icon name="chevronDown" size={20} />
         </button>
 
-        <div className="or-sum-divider" />
+        <hr className="or-sum-divider" />
 
-        <div className="or-sum-row is-rating" role="row">
-          <span className="or-sum-label">Game Rating</span>
-          <span className="or-sum-cell is-w">
-            <span className="or-score-box is-white is-small">{report.whiteEstimatedRating}</span>
-          </span>
-          <span />
-          <span className="or-sum-cell is-b">
-            <span className="or-score-box is-black is-small">{report.blackEstimatedRating}</span>
-          </span>
-        </div>
-
-        {report.phases.length > 0 && <div className="or-sum-divider" />}
-
-        {report.phases.map((p) => (
-          <div key={p.phase} className="or-sum-row is-phase" role="row">
-            <span className="or-sum-label">{PHASE_LABELS[p.phase]}</span>
-            <span className="or-sum-cell is-w">
-              {p.whiteGrade ? (
-                <button
-                  type="button"
-                  className="or-phase-btn"
-                  onClick={() => onSelectPly(Math.max(1, p.startPly))}
-                  title={`${PHASE_LABELS[p.phase]}: ${CLASSIFICATION_META[p.whiteGrade].label}`}
-                >
-                  <ClassificationBadge classification={p.whiteGrade} size={28} />
-                </button>
-              ) : (
-                <span className="or-phase-empty" />
-              )}
-            </span>
-            <span />
-            <span className="or-sum-cell is-b">
-              {p.blackGrade ? (
-                <button
-                  type="button"
-                  className="or-phase-btn"
-                  onClick={() => onSelectPly(Math.max(1, p.startPly))}
-                  title={`${PHASE_LABELS[p.phase]}: ${CLASSIFICATION_META[p.blackGrade].label}`}
-                >
-                  <ClassificationBadge classification={p.blackGrade} size={28} />
-                </button>
-              ) : (
-                <span className="or-phase-empty" />
-              )}
-            </span>
-          </div>
+        <SummaryRow
+          kind="score"
+          label="Game Rating"
+          white={<span className="or-score-box is-white">{report.whiteEstimatedRating}</span>}
+          black={<span className="or-score-box is-black">{report.blackEstimatedRating}</span>}
+        />
+        {report.reportCard.map((row) => (
+          <SummaryRow
+            key={row.area}
+            kind="grade"
+            label={AREA_LABELS[row.area]}
+            white={grade(row.whiteGrade)}
+            black={grade(row.blackGrade)}
+          />
         ))}
       </div>
-
-      <p className="or-sum-footnote">
-        Analyzed with {report.engineLabel ?? 'Stockfish 19'} · depth {report.depth}
-      </p>
     </div>
   );
 };

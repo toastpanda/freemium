@@ -1,6 +1,6 @@
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
 import type { PieceColor } from '@/shared/types';
-import { exchangeOn, findSacrifice, hangingPieces, passTurn, PIECE_VALUES, winnablePieces } from './exchange';
+import { exchangeOn, findSacrifice, hangingPieces, passTurn, PIECE_VALUES, winnablePieces, remember } from './exchange';
 
 /**
  * What a move does on the board, in words. Every idea here is checked against the position (legal
@@ -166,6 +166,12 @@ function isPassed(chess: Chess, square: string, color: PieceColor): boolean {
  * recaptures). Returns [] for a move that can't be played.
  */
 export function describeMove(fen: string, uci: string, previous?: { to: string; captured?: boolean }): Idea[] {
+  const key = `${fen} ${uci} ${previous ? previous.to + Number(!!previous.captured) : ''}`;
+  return [...remember(() => findIdeas(fen, uci, previous), described, key)];
+}
+const described = new Map<string, Idea[]>();
+
+function findIdeas(fen: string, uci: string, previous?: { to: string; captured?: boolean }): Idea[] {
   const before = new Chess(fen);
   const after = new Chess(fen);
   let move: Move;
@@ -388,7 +394,7 @@ const OVERLAPS: Array<[IdeaKind, IdeaKind]> = [
 ];
 
 /** Joins the top ideas into one phrase: "develops the knight and attacks the queen on e7". */
-export function ideasToPhrase(ideas: Idea[], max = 2): string {
+export function ideasToPhrase(ideas: Idea[], max = 2, form: 'present' | 'infinitive' = 'present'): string {
   const picked: Idea[] = [];
   for (const idea of ideas) {
     if (picked.length >= max) break;
@@ -404,7 +410,13 @@ export function ideasToPhrase(ideas: Idea[], max = 2): string {
   // Quiet purpose first, point second: "develops the bishop and pins the knight".
   const quiet = picked.findIndex((p) => p.kind === 'develops' || p.kind === 'check');
   if (quiet > 0) picked.unshift(...picked.splice(quiet, 1));
-  return list(picked.map((p) => p.text));
+  return list(picked.map((p) => (form === 'infinitive' ? toInfinitive(p.text) : p.text)));
+}
+
+/** "forks the king and the rook" → "fork the king and the rook". */
+function toInfinitive(text: string): string {
+  const plain = (verb: string) => verb.replace(/(sh|ss|ch|x)es$/, '$1').replace(/([^s])s$/, '$1');
+  return text.replace(/^[a-z]+/, plain).replace(/ and (brings) /, ' and bring ');
 }
 
 /**

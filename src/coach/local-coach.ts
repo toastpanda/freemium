@@ -3,7 +3,7 @@ import type { GameReviewReport, MoveReview, PieceColor } from '@/shared/types';
 import { Chess } from 'chess.js';
 import { hangingPieces } from '@/analysis/exchange';
 import { describeMove, ideasToPhrase, materialOverLine, type Idea } from '@/analysis/ideas';
-import { formatEval, isLosingMateFor, isWinningMateFor } from '@/analysis/win-probability';
+import { isLosingMateFor, isWinningMateFor } from '@/analysis/win-probability';
 
 type DraftMove = Omit<MoveReview, 'localCoachHeadline' | 'localCoachComment'>;
 
@@ -12,6 +12,8 @@ export interface CoachContext {
   replyUci?: string[];
   /** The move before this one, to recognise recaptures. */
   previous?: { to: string; captured?: boolean };
+  /** Whose game this is, so the coach can say "you". Unset: White and Black. */
+  userColor?: PieceColor;
 }
 
 /** Same move, same wording; neighbouring moves differ. */
@@ -20,8 +22,29 @@ function pick(variants: string[], seed: number): string {
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const side = (c: PieceColor) => (c === 'w' ? 'White' : 'Black');
 const SMALL_NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+/** How the coach refers to a player. */
+interface Person {
+  /** Sentence subject: "You", "Your opponent", "White". */
+  name: string;
+  /** After a verb: "you", "your opponent", "White". */
+  them: string;
+  /** "your", "their". */
+  their: string;
+  had: string;
+  are: string;
+}
+
+function person(color: PieceColor, userColor?: PieceColor): Person {
+  if (!userColor) {
+    const name = color === 'w' ? 'White' : 'Black';
+    return { name, them: name, their: 'their', had: `${name} had`, are: `${name} is` };
+  }
+  return color === userColor
+    ? { name: 'You', them: 'you', their: 'your', had: 'You had', are: 'You’re' }
+    : { name: 'Your opponent', them: 'your opponent', their: 'their', had: 'Your opponent had', are: 'Your opponent is' };
+}
 
 function materialName(points: number): string {
   if (points >= 9) return 'the queen';
@@ -54,43 +77,41 @@ function safeIdeas(fen: string, uci: string | undefined, previous?: CoachContext
   }
 }
 
-/** Why the engine's move is better: ", which …", or the moves that follow when words don't fit. */
-function whyBest(move: DraftMove, context: CoachContext): string {
-  const { bestMoveSan, bestLineSan, bestLineUci, fenBefore, color } = move;
-  if (isWinningMateFor(move.evalBefore, color)) {
-    const n = Math.abs(move.evalBefore.value);
-    return n <= 1 ? `${bestMoveSan} was checkmate` : `${bestMoveSan} forced mate in ${SMALL_NUMBERS[n] ?? n}`;
-  }
-  const ideas = safeIdeas(fenBefore, move.bestMoveUci, context.previous);
-  const phrase = ideasToPhrase(ideas);
-  let won: number | null = null;
+function safeMaterial(fen: string, line: string[]): number | null {
   try {
-    won = materialOverLine(fenBefore, bestLineUci);
+    return materialOverLine(fen, line);
   } catch {
-    // Not a playable line
+    return null;
   }
-  // Winning a piece a few moves later says more than "gives check" does.
-  if (phrase && !(won !== null && won >= 3 && ideas[0].weight < 60)) return `${bestMoveSan} ${phrase}`;
-  if (won !== null && won >= 2) return `${bestMoveSan} wins ${materialName(won)} by force`;
-  // The line starts with the best move itself; the continuation is what follows it.
-  const rest = bestLineSan[0] === bestMoveSan ? bestLineSan.slice(1, 3) : bestLineSan.slice(0, 2);
-  return rest.length > 0 ? `${bestMoveSan} (continuing ${rest.join(' ')})` : bestMoveSan;
 }
 
-function betterWas(move: DraftMove, context: CoachContext, lead: string[]): string {
+/** What a better move would have done, to follow "had a chance to": "fork the king and the rook". */
+function chance(move: DraftMove, context: CoachContext): string {
   if (!move.bestMoveSan || move.bestMoveSan === move.san) return '';
-  const why = whyBest(move, context);
-  const rest = why.slice(move.bestMoveSan.length);
-  const joined =
-    rest === '' || rest.startsWith(' (') ? why : `${move.bestMoveSan}, which ${rest.trimStart()}`;
-  return ` ${pick(lead, move.ply)} ${joined}.`;
+  if (isWinningMateFor(move.evalBefore, move.color)) {
+    const n = Math.abs(move.evalBefore.value);
+    return n <= 1 ? 'give checkmate' : `force checkmate in ${SMALL_NUMBERS[n] ?? n}`;
+  }
+  const ideas = safeIdeas(move.fenBefore, move.bestMoveUci, context.previous).filter((i) => i.weight >= 44);
+  const won = safeMaterial(move.fenBefore, move.bestLineUci);
+  // Winning a piece a few moves later says more than a quiet plus does.
+  if (won !== null && won >= 3 && (!ideas[0] || ideas[0].weight < 60)) return `win ${materialName(won)}`;
+  return ideasToPhrase(ideas, 1, 'infinitive');
 }
 
-/** What goes wrong after a bad move, from the engine's reply. */
+/** What the played move lets the other side do, from the engine's reply. */
 function whatWentWrong(move: DraftMove, context: CoachContext): string {
   const { color, evalAfter, evalBefore, fenAfter } = move;
-  const them = side(color === 'w' ? 'b' : 'w');
+  const them = person(color === 'w' ? 'b' : 'w', context.userColor);
+  const mine = person(color, context.userColor);
   const reply = context.replyUci ?? [];
+
+  if (isLosingMateFor(evalAfter, color) && !isLosingMateFor(evalBefore, color)) {
+    const n = Math.abs(evalAfter.value);
+    return n <= 1
+      ? `This lets ${them.them} give checkmate next move.`
+      : `This lets ${them.them} force checkmate in ${SMALL_NUMBERS[n] ?? n}.`;
+  }
   const replySan = (() => {
     try {
       return lineToSan(fenAfter, reply, 1)[0];
@@ -98,188 +119,124 @@ function whatWentWrong(move: DraftMove, context: CoachContext): string {
       return undefined;
     }
   })();
-
-  if (isLosingMateFor(evalAfter, color) && !isLosingMateFor(evalBefore, color)) {
-    const n = Math.abs(evalAfter.value);
-    const how = replySan ? (n <= 1 ? ` with ${replySan}` : `, starting with ${replySan}`) : '';
-    return n <= 1
-      ? `This allows checkmate next move${how}.`
-      : `This walks into a forced mate in ${SMALL_NUMBERS[n] ?? n}${how}.`;
-  }
   if (!replySan) return '';
 
   const ideas = safeIdeas(fenAfter, reply[0], { to: move.to, captured: move.san.includes('x') });
-  let lost: number | null = null;
-  try {
-    lost = materialOverLine(fenAfter, reply);
-  } catch {
-    // Not a playable line
-  }
+  const lost = safeMaterial(fenAfter, reply);
   // Tidying up (saving or guarding a piece, castling) isn't what makes a reply hurt.
   const strong = ideas.filter((i) => i.weight >= 50 && !['castle', 'defends', 'escape'].includes(i.kind));
   if (strong.length > 0 && !(lost !== null && lost >= 3 && strong[0].weight < 60)) {
-    return pick(
-      [
-        `Now ${replySan} is strong: it ${ideasToPhrase(strong, 1)}.`,
-        `${them} can answer with ${replySan}, which ${ideasToPhrase(strong, 1)}.`,
-        `The problem is ${replySan}, which ${ideasToPhrase(strong, 1)}.`,
-      ],
-      move.ply,
-    );
+    return `This lets ${them.them} ${ideasToPhrase(strong, 1, 'infinitive')}.`;
   }
-  if (lost !== null && lost >= 2) {
-    return `After ${replySan}, ${them} comes out ${lost >= 3 ? `${materialName(lost)} ahead` : 'ahead in material'}.`;
-  }
-  let loose;
+  if (lost !== null && lost >= 2) return `This lets ${them.them} win ${materialName(lost)}.`;
   try {
-    loose = hangingPieces(new Chess(fenAfter), color).find((p) => p.gain >= 2);
-  } catch {
-    loose = undefined;
-  }
-  if (loose) {
+    const loose = hangingPieces(new Chess(fenAfter), color).find((p) => p.gain >= 2);
     const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
-    return `It leaves the ${names[loose.type]} on ${loose.square} without enough protection.`;
+    if (loose) return `This leaves ${mine.their} ${names[loose.type]} on ${loose.square} without enough protection.`;
+  } catch {
+    // Not a position we can probe
   }
-  if (move.winPercentLoss >= 10) {
-    if (move.winPercentBefore >= 65 && move.winPercentAfter < 58) {
-      return `You had the upper hand, and this lets it slip: ${them} holds on with ${replySan}.`;
-    }
-    const quiet = ideasToPhrase(ideas, 1);
-    return quiet
-      ? `${them} gets the better game with ${replySan}, which ${quiet}.`
-      : `${them} gets the better game with ${replySan}.`;
+  if (move.winPercentLoss >= 10 && move.winPercentBefore >= 65 && move.winPercentAfter < 58) {
+    return `${mine.had} the upper hand, and this lets it slip.`;
   }
   return '';
 }
 
 /** Where the game stands, for moves with nothing sharper to say. */
-function standing(move: DraftMove): string {
+function standing(move: DraftMove, me: Person): string {
   const w = move.winPercentAfter;
   const v = (options: string[]) => pick(options, move.ply);
-  if (w >= 90) return v(['You’re winning, and this keeps it simple.', 'It keeps a winning position under control.']);
-  if (w >= 68) return v(['It keeps your advantage intact.', 'You hold on to the better position.', 'The pressure stays on your opponent.']);
-  if (w >= 40) return v(['It keeps the game balanced.', 'The position stays level.', 'Neither side has an edge yet.']);
-  if (w >= 15) return v(['It’s the toughest defense available.', 'You’re worse, but this makes your opponent work for it.']);
-  return v(['The position is very difficult, but this holds out longest.', 'Nothing saves the game here, and this puts up the most resistance.']);
+  if (w >= 90) return v([`${me.are} winning, and this keeps it simple.`, 'This keeps a winning position under control.']);
+  if (w >= 68) return v([`This keeps ${me.their} advantage intact.`, 'This holds on to the better position.', 'This keeps the pressure on.']);
+  if (w >= 40) return v(['This keeps the game balanced.', 'The position stays level.', 'Neither side has an edge yet.']);
+  if (w >= 15) return v(['This is the toughest defense available.', `${me.are} worse, but this keeps the game going.`]);
+  return v(['The position is very difficult, but this holds out longest.', 'Nothing saves the game here, but this puts up a fight.']);
 }
 
 /**
- * Chess.com-style coach commentary with no API calls. Every reason given is read off the board or
- * the engine's line (see analysis/ideas.ts); with nothing concrete to say, it says where the game
- * stands instead of inventing a reason.
+ * Coach commentary with no API calls, in one or two short sentences. Every reason given is read off
+ * the board or the engine's line (see analysis/ideas.ts); with nothing concrete to say, it says
+ * where the game stands instead of inventing a reason.
  */
 export function generateLocalCoachComment(
   move: DraftMove,
   context: CoachContext = {},
 ): { headline: string; comment: string } {
-  const { san, ply, classification } = move;
+  const { classification } = move;
+  const headline = CLASSIFICATION_META[classification].label;
   const ideas = safeIdeas(move.fenBefore, move.uci, context.previous);
   const phrase = ideasToPhrase(ideas);
-  const top = ideas[0];
-  const v = (options: string[]) => pick(options, ply);
+  const v = (options: string[]) => pick(options, move.ply);
+  const me = person(move.color, context.userColor);
+  const say = (comment: string) => ({ headline, comment });
 
-  if (top?.kind === 'checkmate' || move.motifs.some((m) => m.kind === 'checkmate')) {
-    const how = top?.kind === 'checkmate' ? top.text.replace(/^delivers /, '') : 'checkmate';
-    return {
-      headline: `${san} is checkmate!`,
-      comment: how === 'checkmate' ? 'Checkmate! The king has nowhere to go.' : `That’s ${how}! The king has nowhere to go.`,
-    };
+  if (ideas[0]?.kind === 'checkmate' || move.motifs.some((m) => m.kind === 'checkmate')) {
+    const how = ideas[0]?.kind === 'checkmate' ? ideas[0].text.replace(/^delivers /, '') : 'checkmate';
+    return say(how === 'checkmate' ? 'Checkmate! The king has nowhere to go.' : `That’s ${how}! The king has nowhere to go.`);
   }
+  if (move.isForced) return say(phrase ? `The only legal move. This ${phrase}.` : 'This was the only legal move.');
 
-  if (move.isForced) {
-    return {
-      headline: `${san} is forced`,
-      comment: phrase ? `This was the only legal move. It ${phrase}.` : 'This was the only legal move.',
-    };
-  }
-
-  const mating = isWinningMateFor(move.evalAfter, move.color);
   const mateIn = Math.abs(move.evalAfter.value);
-  const mateText = mating && mateIn > 0 ? `mate in ${SMALL_NUMBERS[mateIn] ?? mateIn}` : '';
+  const mating = isWinningMateFor(move.evalAfter, move.color) && mateIn > 0;
+  const forcesMate = mating ? `This forces checkmate in ${SMALL_NUMBERS[mateIn] ?? mateIn}.` : '';
+  const missed = () => {
+    const what = chance(move, context);
+    return what ? `${me.had} a chance to ${what}.` : '';
+  };
 
   switch (classification) {
     case 'brilliant': {
       const sac = move.motifs.find((m) => m.kind === 'sacrifice');
-      const gives = sac?.targetPiece ? `You gave up the ${sac.targetPiece}` : 'You gave up material';
-      const point = ideasToPhrase(ideas.filter((i) => i.kind !== 'sacrifice'));
-      const why = mateText
-        ? `it forces ${mateText}`
-        : point
-          ? `it ${point}`
-          : v(['the attack is worth more than the piece', 'your opponent can’t take it without paying more']);
-      return { headline: `${san} is brilliant!`, comment: `${gives}, and it works: ${why}.` };
+      const gives = `${me.name} gave up ${sac?.targetPiece ? `the ${sac.targetPiece}` : 'material'}, and it works!`;
+      const point = ideasToPhrase(ideas.filter((i) => i.kind !== 'sacrifice'), 1);
+      const why = forcesMate || (point ? `This ${point}.` : v(['The attack is worth more than the piece.', 'Taking it costs even more.']));
+      return say(`${gives} ${why}`);
     }
 
     case 'great': {
-      const why = mateText ? `It forces ${mateText}.` : phrase ? `It ${phrase}.` : '';
-      const only = v([
-        'Every other move was clearly worse.',
-        'This was the only move that works here.',
-        'Nothing else comes close in this position.',
-      ]);
-      return { headline: `${san} is a great move!`, comment: why ? `${why} ${only}` : only };
+      const only = v(['Nothing else works here.', 'Every other move was clearly worse.', 'This was the only good move.']);
+      return say(`${forcesMate || (phrase ? `This ${phrase}.` : '')} ${only}`.trim());
     }
+
+    case 'tricky':
+      return say(
+        `${phrase ? `This ${phrase}` : 'This sets a problem'}. ${v(['It isn’t the strongest move, but it’s hard to answer.', 'There was something stronger, but this is easy to get wrong.'])}`,
+      );
 
     case 'book': {
       const name = move.opening?.name;
-      const lead = phrase ? `It ${phrase}. ` : '';
-      return {
-        headline: `${san} is a book move`,
-        comment: name
-          ? `${lead}${v([`This is ${name} theory.`, `You’re still in the ${name}.`, `A well-known move in the ${name}.`])}`
-          : `${lead}This is known opening theory.`,
-      };
+      return say(name ? `${v(['This is', 'We’re in', 'This is known as'])} the ${name.replace(/^the /i, '')}.` : 'This is known opening theory.');
     }
 
-    case 'best': {
-      if (mateText) return { headline: `${san} is best`, comment: `It ${phrase ? `${phrase}, and ` : ''}leads to ${mateText}.` };
-      return {
-        headline: `${san} is best`,
-        comment: phrase ? (top.weight >= 50 ? `${v(['It', 'This'])} ${phrase}.` : `It ${phrase}. ${standing(move)}`) : standing(move),
-      };
-    }
-
+    case 'best':
     case 'excellent':
+      return say(forcesMate || (phrase ? `This ${phrase}.` : standing(move, me)));
+
     case 'good': {
-      const own = phrase ? `It ${phrase}.` : standing(move);
-      const alt = classification === 'good' ? betterWas(move, context, ['A bit stronger was', 'Even better was', 'You could also look at']) : '';
-      return {
-        headline: classification === 'excellent' ? `${san} is excellent` : `${san} is good`,
-        comment: `${own}${alt}`,
-      };
+      const better = safeIdeas(move.fenBefore, move.bestMoveUci, context.previous)[0]?.weight ?? 0;
+      return say(`${phrase ? `This ${phrase}.` : standing(move, me)}${better >= 60 ? ` ${missed()}` : ''}`.trim());
     }
 
-    case 'inaccuracy': {
-      const wrong = whatWentWrong(move, context);
-      const lead = wrong || v(['This gives away part of your advantage.', 'There was something better here.', 'This lets your opponent off a little.']);
-      return {
-        headline: `${san} is an inaccuracy`,
-        comment: `${move.winPercentBefore < 35 && !wrong ? 'This makes a hard position harder.' : lead}${betterWas(move, context, ['Better was', 'More precise was', 'Stronger was'])}`,
-      };
-    }
+    case 'inaccuracy':
+      return say(
+        missed() ||
+          whatWentWrong(move, context) ||
+          (move.winPercentBefore < 35 ? 'This makes a hard position harder.' : v([`This gives away part of ${me.their} advantage.`.replace('advantage', move.winPercentBefore >= 58 ? 'advantage' : 'position'), 'There was something better here.'])),
+      );
 
     case 'mistake':
-    case 'blunder': {
-      const wrong =
+    case 'blunder':
+      return say(
         whatWentWrong(move, context) ||
-        (classification === 'blunder' ? 'This gives your opponent a decisive chance.' : 'This makes your position noticeably worse.');
-      return {
-        headline: `${san} is a ${classification}`,
-        comment: `${wrong}${betterWas(move, context, ['Better was', 'You needed', 'The right move was'])}`,
-      };
-    }
+          missed() ||
+          (classification === 'blunder' ? 'This gives the other side a decisive chance.' : `This makes ${me.their} position noticeably worse.`),
+      );
 
-    case 'miss': {
-      const mate = isWinningMateFor(move.evalBefore, move.color);
-      const why = move.bestMoveSan && move.bestMoveSan !== san ? `${whyBest(move, context)}.` : '';
-      return {
-        headline: `${san} is a miss`,
-        comment: `${mate ? 'You had a forced checkmate.' : v(['You missed a chance to win material or take over the game.', 'Your opponent slipped, and this lets them off.'])} ${why}`.trim(),
-      };
-    }
+    case 'miss':
+      return say(missed() || v([`${me.had} a chance to take over the game.`, 'The last move was a slip, and this lets it go.']));
 
     default:
-      return { headline: `${san} is played`, comment: `The evaluation is ${formatEval(move.evalAfter)}.` };
+      return say(standing(move, me));
   }
 }
 
@@ -289,43 +246,54 @@ export function explainLineMove(fenBefore: string, uci: string, previous?: Coach
   return phrase ? `${cap(phrase)}.` : '';
 }
 
-/**
- * Generates an overall deterministic end-of-game summary for the Summary tab.
- */
-export function generateLocalGameSummary(
-  report: Omit<GameReviewReport, 'localSummary'>,
-): string {
-  const { game, whiteAccuracy, blackAccuracy, moves, opening } = report;
-  const whiteName = game.white.username || 'White';
-  const blackName = game.black.username || 'Black';
+const ERRORS = new Set(['mistake', 'miss', 'blunder']);
 
-  let resultLine = game.result === '1/2-1/2' ? 'The game ended in a draw.' : 'This game has no recorded result.';
-  if (game.result === '1-0') {
-    resultLine = `${whiteName} won the game playing White.`;
-  } else if (game.result === '0-1') {
-    resultLine = `${blackName} won the game playing Black.`;
+/** The game in one line, for the top of the report. */
+export function generateLocalGameSummary(report: Omit<GameReviewReport, 'localSummary'>): string {
+  const { game, moves } = report;
+  const decisive = game.result === '1-0' || game.result === '0-1';
+  const winner: PieceColor = game.result === '0-1' ? 'b' : 'w';
+  const nameOf = (c: PieceColor) => (c === 'w' ? game.white : game.black).username || (c === 'w' ? 'White' : 'Black');
+  if (moves.length === 0) return 'No moves were played in this game.';
+
+  const chances = (color: PieceColor) => moves.map((m) => (m.color === color ? m.winPercentAfter : 100 - m.winPercentAfter));
+  const accuracyOf = (c: PieceColor) => (c === 'w' ? report.whiteAccuracy : report.blackAccuracy);
+  const last = moves[moves.length - 1];
+
+  if (!decisive) {
+    if (game.result !== '1/2-1/2') return 'Let’s look at how this game went.';
+    const { userColor } = game;
+    if (userColor) {
+      const best = Math.max(...chances(userColor));
+      const worst = Math.min(...chances(userColor));
+      if (best >= 85) return 'You were winning at one point, but this one got away as a draw.';
+      if (worst <= 15) return 'You were in real trouble, but you held on for a draw.';
+    }
+    return 'A balanced game, and a fair result.';
   }
 
-  const accDiff = Math.abs(whiteAccuracy - blackAccuracy).toFixed(1);
-  const whiteLeads = whiteAccuracy >= blackAccuracy;
-  const leader = whiteLeads ? whiteName : blackName;
-  const [hi, lo] = whiteLeads ? [whiteAccuracy, blackAccuracy] : [blackAccuracy, whiteAccuracy];
-  const accLine =
-    Number(accDiff) >= 3
-      ? `${leader} led in accuracy by ${accDiff} points (${hi.toFixed(1)}% vs ${lo.toFixed(1)}%).`
-      : `Both players were closely matched in accuracy (${hi.toFixed(1)}% vs ${lo.toFixed(1)}%).`;
+  const loser: PieceColor = winner === 'w' ? 'b' : 'w';
+  const low = Math.min(...chances(winner));
+  const errors = moves.filter((m) => m.color === loser && ERRORS.has(m.classification));
+  // The slip that settled it: after it the winner was never worse than clearly better.
+  const track = chances(winner);
+  const decider = errors.find((m) => track.slice(m.ply - 1).every((p) => p >= 65));
+  const mated = last.san.endsWith('#');
 
-  const openingLine = opening ? ` Opening: ${opening.name} (${opening.eco}).` : '';
-
-  const biggestSwing = moves.reduce<MoveReview | null>((best, move) => {
-    if (!best || move.winPercentLoss > best.winPercentLoss) return move;
-    return best;
-  }, null);
-
-  const turningPoint =
-    biggestSwing && biggestSwing.winPercentLoss >= 15
-      ? ` The biggest turning point came on move ${biggestSwing.moveNumber}${biggestSwing.color === 'w' ? '.' : '...'} ${biggestSwing.san} (${CLASSIFICATION_META[biggestSwing.classification].label}).`
-      : '';
-
-  return `${resultLine} ${accLine}${openingLine}${turningPoint}`;
+  if (game.userColor === winner) {
+    if (low <= 15) return 'What a comeback! You turned a lost position into a win.';
+    if (accuracyOf(winner) >= 90 && low >= 40) return 'You were in control from start to finish. Great game!';
+    if (mated) return 'You kept up the attack and finished with checkmate. Well played!';
+    if (decider) return `You took over after move ${decider.moveNumber} and never let go. Nice win!`;
+    return 'It went back and forth, but you came out on top.';
+  }
+  if (game.userColor === loser) {
+    if (low <= 15) return 'You were winning this one, but it slipped away. Let’s see where.';
+    if (decider) return `This was a game until move ${decider.moveNumber}. Let’s look at what changed.`;
+    if (accuracyOf(winner) >= 90) return 'Your opponent played very well here. There’s still something to learn.';
+    return 'A tough loss, but there’s plenty to learn from it.';
+  }
+  if (low <= 15) return `${nameOf(winner)} came back from a lost position to win.`;
+  if (decider) return `${nameOf(winner)} took over after move ${decider.moveNumber} and won.`;
+  return `${nameOf(winner)} won after a back-and-forth game.`;
 }

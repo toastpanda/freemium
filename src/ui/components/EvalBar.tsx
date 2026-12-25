@@ -32,7 +32,6 @@ export const EvalBar: React.FC<EvalBarProps> = ({ score, flipped, gameOver }) =>
   return (
     <div className="or-eval-bar" role="img" aria-label={gameOver ? `Game over, ${gameOver}` : `Evaluation ${formatEval(score, 1)}`}>
       <div className="or-eval-fill-white" style={whiteStyle} />
-      <div className="or-eval-tick" />
       <span
         className={`or-eval-label ${whiteAdvantage ? 'on-white' : 'on-black'} ${labelAtBottom ? 'at-bottom' : 'at-top'}`}
       >

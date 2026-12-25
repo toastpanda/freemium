@@ -10,12 +10,12 @@ import { computeNonPawnMaterial } from './tactics';
  * phase was all book moves gets the Book icon.
  */
 function accuracyToGrade(acc: number): MoveClassification {
-  if (acc >= 98.5) return 'great';
-  if (acc >= 94) return 'best';
-  if (acc >= 87) return 'excellent';
-  if (acc >= 77) return 'good';
-  if (acc >= 65) return 'inaccuracy';
-  if (acc >= 50) return 'mistake';
+  if (acc >= 97) return 'great';
+  if (acc >= 91) return 'best';
+  if (acc >= 83) return 'excellent';
+  if (acc >= 73) return 'good';
+  if (acc >= 61) return 'inaccuracy';
+  if (acc >= 46) return 'mistake';
   return 'blunder';
 }
 
@@ -41,14 +41,11 @@ function lowerGrade(a: MoveClassification, b: MoveClassification): MoveClassific
   return GRADE_ORDER.indexOf(a) <= GRADE_ORDER.indexOf(b) ? a : b;
 }
 
-function phaseGrade(moves: MoveReview[]): { accuracy: number | null; grade: MoveClassification | null } {
+export function gradeMoves(moves: MoveReview[]): { accuracy: number | null; grade: MoveClassification | null } {
   if (moves.length === 0) return { accuracy: null, grade: null };
   const played = moves.filter((m) => m.classification !== 'book');
   if (played.length === 0) return { accuracy: 100, grade: 'book' };
-  const accuracy = computeGameAccuracy(
-    played.map((m) => m.accuracy),
-    played.map((m) => m.winPercentBefore),
-  );
+  const accuracy = computeGameAccuracy(played.map((m) => m.accuracy));
   return { accuracy, grade: lowerGrade(accuracyToGrade(accuracy), errorCap(played)) };
 }
 
@@ -104,8 +101,8 @@ export function segmentGamePhases(moves: MoveReview[]): PhaseGrade[] {
     const phaseMoves = moves.filter((m) => m.phase === phase);
     if (phaseMoves.length === 0) continue;
 
-    const white = phaseGrade(phaseMoves.filter((m) => m.color === 'w'));
-    const black = phaseGrade(phaseMoves.filter((m) => m.color === 'b'));
+    const white = gradeMoves(phaseMoves.filter((m) => m.color === 'w'));
+    const black = gradeMoves(phaseMoves.filter((m) => m.color === 'b'));
 
     grades.push({
       phase,
